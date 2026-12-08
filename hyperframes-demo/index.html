@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #000;
+      }
+      body {
+        font-family: "Inter", sans-serif;
+      }
+      .cap{position:absolute;left:90px;right:90px;top:1150px;text-align:center;color:#fff;font:900 88px/1.05 "Inter",sans-serif;text-shadow:0 0 18px #000,0 4px 0 #000}
+      code,
+      pre,
+      .monospace {
+        font-family: "JetBrains Mono", monospace;
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="11"
+      data-width="1080"
+      data-height="1920"
+    >
+      <video
+        id="a-roll"
+        class="clip"
+        src="speech.mp4"
+        playsinline
+        data-start="0"
+        data-duration="11"
+        data-track-index="0"
+        style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover" data-has-audio="true"></video>
+      
+
+      <div id="cap0" class="clip cap" data-start="0.3" data-duration="0.9" data-track-index="1">And so</div>
+<div id="cap1" class="clip cap" data-start="1.2" data-duration="1.2" data-track-index="1">my fellow</div>
+<div id="cap2" class="clip cap" data-start="2.4" data-duration="1.2" data-track-index="1">Americans</div>
+<div id="cap3" class="clip cap" data-start="3.6" data-duration="1.0" data-track-index="1">ask not</div>
+<div id="cap4" class="clip cap" data-start="4.6" data-duration="1.4" data-track-index="1">what your country</div>
+<div id="cap5" class="clip cap" data-start="6.0" data-duration="1.6" data-track-index="1">can do for you,</div>
+<div id="cap6" class="clip cap" data-start="8.0" data-duration="1.6" data-track-index="1">ask what you can do</div>
+<div id="cap7" class="clip cap" data-start="9.6" data-duration="1.4" data-track-index="1">for your country.</div>
+      <!--
+        Add your clips here. Example:
+        <div id="title" class="clip" data-start="0" data-duration="5" data-track-index="1"
+             style="font-size: 64px; color: #fff; padding: 40px">
+          Hello World
+        </div>
+      -->
+    </div>
+
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.from("#cap0",{opacity:0,filter:"blur(10px)",duration:0.18},0.3);tl.from("#cap1",{opacity:0,filter:"blur(10px)",duration:0.18},1.2);tl.from("#cap2",{opacity:0,filter:"blur(10px)",duration:0.18},2.4);tl.from("#cap3",{opacity:0,filter:"blur(10px)",duration:0.18},3.6);tl.from("#cap4",{opacity:0,filter:"blur(10px)",duration:0.18},4.6);tl.from("#cap5",{opacity:0,filter:"blur(10px)",duration:0.18},6.0);tl.from("#cap6",{opacity:0,filter:"blur(10px)",duration:0.18},8.0);tl.from("#cap7",{opacity:0,filter:"blur(10px)",duration:0.18},9.6);
+      window.__timelines["main"] = tl;
+    </script>
+  </body>
+</html>

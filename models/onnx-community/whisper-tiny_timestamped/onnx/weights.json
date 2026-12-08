@@ -1,0 +1,1 @@
+{"encoder_model_quantized.onnx": {"size": 10097109, "parts": ["encoder_model_quantized.onnx.part0.txt"]}, "decoder_model_merged_quantized.onnx": {"size": 30730264, "parts": ["decoder_model_merged_quantized.onnx.part0.txt", "decoder_model_merged_quantized.onnx.part1.txt"]}}
