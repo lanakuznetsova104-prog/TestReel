@@ -446,9 +446,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       }
       if (BOOKING) {
         const c = document.createElement("a"); c.className = data.download_url ? "link" : "link primary"; c.href = BOOKING; c.target = "_blank"; c.rel = "noopener";
-        c.innerHTML = '<span class="link-label">Book your 30-minute strategy session</span><span class="link-sub">On your schedule</span>';
+        c.innerHTML = '<span class="link-label">Book a 30-minute strategy call</span><span class="link-sub">On your schedule</span>';
         const lead = document.createElement("p"); lead.className = "nudge";
-        lead.textContent = "Can't wait to get started? Skip the wait and pick a time that works for you.";
+        lead.textContent = "Can't wait to get started? Skip the queue.";
         document.getElementById("done-link").append(lead, c);
       }
     } catch (x) {
