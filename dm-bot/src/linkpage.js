@@ -154,7 +154,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     arr.map((v, i) => `<label class="choice"><input type="radio" name="${name}" value="${esc(v)}"${i === 0 ? " required" : ""}><span>${esc(v)}</span></label>`).join("");
 
   // Guide download URLs are only sent to the browser after registration (see /lead response).
-  const guideMeta = guides.map((g) => ({ id: g.id, title: g.title, area: g.area }));
+  const guideMeta = guides.map((g) => ({ id: g.id, title: g.title, area: g.area, category: g.category || "area" }));
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -284,6 +284,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .fine { font-size:.75rem; color:var(--muted); margin-top:12px; }
   .done { text-align:center; padding:10px 0; }
   .done .link { margin-top:18px; }
+  .nudge { margin:26px 0 -6px; font:italic 600 1.15rem/1.4 var(--serif); color:var(--ink); }
   .err { color:#a33; font-size:.9rem; margin-top:10px; min-height:1em; }
   @media (max-width:420px) { .row { grid-template-columns:1fr; } h1 { font-size:2rem; } }
 </style>
@@ -365,8 +366,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       <p class="fine">By registering you agree to be contacted by ${esc(site.name)} by phone, text or email. No spam. Unsubscribe anytime.</p>
     </form>
     <div id="done" class="done" hidden>
-      <p class="eyebrow">Thank you</p>
-      <h2>You're registered</h2>
+      <p class="eyebrow" id="done-eyebrow">Thank you</p>
+      <h2 id="done-title">You're all set</h2>
       <p class="section-sub" id="done-msg">I'll be in touch shortly.</p>
       <div id="done-link"></div>
     </div>
@@ -408,6 +409,22 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   const pre = new URLSearchParams(location.search).get("guide");
   if (pre !== null && GUIDES.some((x) => String(x.id) === pre)) openReg(pre);
   document.querySelector("[data-close]").addEventListener("click", () => dlg.close());
+  // Thank-you wording that fits what they signed up for.
+  const thanks = (gid, role, ready) => {
+    const g = GUIDES.find((x) => String(x.id) === String(gid));
+    const area = g ? g.area.replace(/ New Builds$/, "") : "";
+    const guideLine = g ? (ready ? "Your " + g.title + " is ready below. " : "I'll personally send your " + g.title + " shortly. ") : "";
+    const follow = "I'll follow up with a personal answer to your question.";
+    if (/custom home/i.test(role) || (g && /custom/i.test(g.title)))
+      return ["Let's build something beautiful", "You're one step closer to building your dream home", guideLine + follow];
+    if (/new construction/i.test(role) || (g && g.category === "newbuild"))
+      return ["Your new home starts here", area && area !== "New Construction" ? "You're one step closer to your brand-new home in " + area : "You're one step closer to your brand-new home", guideLine + follow];
+    if (role === "Selling")
+      return ["Let's make your move", "You're one step closer to your next chapter", guideLine + "I'll be in touch about your home and your question."];
+    if (g)
+      return ["Welcome to " + area, "You're one step closer to calling " + area + " home", guideLine + follow];
+    return ["Thank you", "Great question. I'm on it", "I'll get back to you personally, usually the same day."];
+  };
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const err = document.getElementById("err"); err.textContent = "";
@@ -418,16 +435,21 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "error");
       form.hidden = true; document.getElementById("done").hidden = false;
+      const c = thanks(form.elements.guide.value, (form.querySelector("input[name=role]:checked") || {}).value || "", !!data.download_url);
+      document.getElementById("done-eyebrow").textContent = c[0];
+      document.getElementById("done-title").textContent = c[1];
+      document.getElementById("done-msg").textContent = c[2];
       if (data.download_url) {
-        document.getElementById("done-msg").textContent = "Your guide is ready. I'll also follow up with an answer to your question.";
         const a = document.createElement("a"); a.className = "link primary"; a.href = data.download_url; a.target = "_blank"; a.rel = "noopener";
         a.innerHTML = '<span class="link-label">Download your guide</span>';
         document.getElementById("done-link").appendChild(a);
       }
       if (BOOKING) {
-        const c = document.createElement("a"); c.className = "link"; c.href = BOOKING; c.target = "_blank"; c.rel = "noopener";
-        c.innerHTML = '<span class="link-label">Book a 30-minute strategy call</span><span class="link-sub">Get your question answered sooner</span>';
-        document.getElementById("done-link").appendChild(c);
+        const c = document.createElement("a"); c.className = data.download_url ? "link" : "link primary"; c.href = BOOKING; c.target = "_blank"; c.rel = "noopener";
+        c.innerHTML = '<span class="link-label">Book your 30-minute strategy session</span><span class="link-sub">On your schedule</span>';
+        const lead = document.createElement("p"); lead.className = "nudge";
+        lead.textContent = "Can't wait to get started? Skip the wait and pick a time that works for you.";
+        document.getElementById("done-link").append(lead, c);
       }
     } catch (x) {
       err.textContent = "Something went wrong. Please check your details and try again.";
