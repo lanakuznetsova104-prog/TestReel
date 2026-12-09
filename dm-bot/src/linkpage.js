@@ -4,6 +4,10 @@
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const safeUrl = (u) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
+// Images may also be served from this worker (/img/...).
+const imgUrl = (u) => (/^\/[a-z0-9/_.-]+$/i.test(String(u || "")) ? u : safeUrl(u));
+export const mapEmbed = (q) => `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=12&output=embed`;
+export const mapLink = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 export const ROLES = ["Buying", "Selling", "Buying & selling", "Just curious"];
 export const TIMEFRAMES = ["Within 3 months", "3–6 months", "6–12 months", "12+ months", "Not sure yet"];
@@ -45,6 +49,8 @@ export function renderLinkPage(cfg, listings) {
         <p class="eyebrow">${esc(g.area)}</p>
         <h3>${esc(g.title)}</h3>
         <p>${esc(g.blurb || "")}</p>
+        <div class="map"><iframe title="Map of ${esc(g.area)}" src="${esc(mapEmbed(g.map || `${g.area}, CO`))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
+        <a class="maplink" href="${esc(mapLink(g.map || `${g.area}, CO`))}" target="_blank" rel="noopener">Open ${esc(g.area)} in Google Maps</a>
         <button type="button" class="ghost" data-guide="${g.id}">Download the free guide</button>
       </article>`
     )
@@ -53,16 +59,18 @@ export function renderLinkPage(cfg, listings) {
   const listingCards = featured
     .map((l) => {
       const facts = [l.price, l.beds && `${l.beds} bed`, l.baths && `${l.baths} bath`, l.sqft && `${l.sqft} sq ft`].filter(Boolean).join("  ·  ");
-      const photo = safeUrl(l.photo_url);
       const href = safeUrl(l.listing_url) || safeUrl(cfg.websiteUrl);
-      return `<a class="listing" href="${esc(href)}" target="_blank" rel="noopener">
-        ${photo ? `<img src="${esc(photo)}" alt="${esc(l.address)}" loading="lazy">` : ""}
+      const photo = imgUrl(l.photo_url);
+      const where = [l.address, l.city, l.state, l.zip].filter(Boolean).join(", ");
+      return `<article class="listing">
+        ${photo ? `<a href="${esc(href)}" target="_blank" rel="noopener"><img src="${esc(photo)}" alt="${esc(where)}" loading="lazy"></a>` : ""}
         <div>
           ${l.status && l.status.toLowerCase() !== "active" ? `<p class="eyebrow">${esc(l.status)}</p>` : ""}
-          <h3>${esc(l.address)}${l.city ? `, ${esc(l.city)}` : ""}</h3>
-          <p>${esc(facts)}</p>
+          <h3><a href="${esc(href)}" target="_blank" rel="noopener">${esc(l.address)}${l.city ? `, ${esc(l.city)}` : ""}</a></h3>
+          ${facts ? `<p>${esc(facts)}</p>` : ""}
           ${l.open_house ? `<p class="accent">Open house ${esc(l.open_house)}</p>` : ""}
-        </div></a>`;
+          <p class="row-links"><a href="${esc(href)}" target="_blank" rel="noopener">View details</a><a href="${esc(mapLink(where))}" target="_blank" rel="noopener">View on map</a></p>
+        </div></article>`;
     })
     .join("");
 
@@ -122,6 +130,26 @@ export function renderLinkPage(cfg, listings) {
   .listing p { margin:0; color:var(--muted); font-size:.93rem; }
   .listing .accent { color:var(--accent); font-weight:600; margin-top:6px; }
   .center { text-align:center; margin-top:18px; }
+  .signature { display:block; width:min(250px, 68%); height:auto; margin:14px auto 0; }
+  .brand { font:600 .78rem/1 var(--sans); letter-spacing:.24em; text-transform:uppercase; margin:14px 0 6px; }
+  .hero { display:block; position:relative; border-radius:4px; overflow:hidden; margin:0 0 18px; color:#fff; text-decoration:none; }
+  .hero img { width:100%; aspect-ratio:4/5; object-fit:cover; object-position:70% 30%; display:block; transition:transform .6s; }
+  .hero:hover img { transform:scale(1.02); }
+  .hero-cap { position:absolute; inset:auto 0 0 0; padding:60px 22px 22px; background:linear-gradient(to top, rgba(20,18,16,.78), rgba(20,18,16,0)); display:flex; flex-direction:column; gap:6px; }
+  .eyebrow.light { color:#e9dcc6; margin:0; }
+  .hero-title { font:600 1.7rem/1.15 var(--serif); }
+  .hero-cta { font-size:.9rem; color:#f1ebe2; }
+  .about { background:var(--paper); border:1px solid var(--line); border-radius:4px; overflow:hidden; margin:40px 0 0; }
+  .about img { width:100%; aspect-ratio:1/1; object-fit:cover; object-position:50% 40%; display:block; }
+  .about div { padding:22px; text-align:center; }
+  .about h2 { margin:0 0 8px; }
+  .about p { color:var(--muted); margin:0 0 12px; font-size:.95rem; }
+  .text-link, .row-links a, .maplink { color:var(--ink); font-weight:600; font-size:.9rem; text-decoration:none; border-bottom:1px solid var(--accent); padding-bottom:1px; }
+  .map { margin:4px 0 10px; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .map iframe { width:100%; height:200px; border:0; display:block; filter:grayscale(.35) contrast(1.05); }
+  .maplink { display:inline-block; margin:0 0 18px; }
+  .listing h3 a { color:inherit; text-decoration:none; }
+  .row-links { display:flex; gap:18px; margin-top:10px !important; }
   footer { text-align:center; color:var(--muted); font-size:.78rem; margin-top:52px; line-height:1.7; }
 
   dialog { width:min(560px, 100%); max-height:100dvh; border:0; padding:0; border-radius:6px; background:var(--paper); color:var(--ink); }
@@ -153,11 +181,17 @@ export function renderLinkPage(cfg, listings) {
 <body>
 <main>
   <header>
-    ${safeUrl(cfg.photoUrl) ? `<img class="avatar" src="${esc(safeUrl(cfg.photoUrl))}" alt="${esc(cfg.agentName)}">` : ""}
-    <h1>${esc(cfg.agentName)}</h1>
+    ${imgUrl(cfg.photoUrl) ? `<img class="avatar" src="${esc(imgUrl(cfg.photoUrl))}" alt="${esc(cfg.agentName)}">` : ""}
+    ${imgUrl(cfg.logoUrl) ? `<img class="signature" src="${esc(imgUrl(cfg.logoUrl))}" alt="${esc(cfg.agentName)}">` : `<h1>${esc(cfg.agentName)}</h1>`}
+    <p class="brand">${esc(cfg.brandName || "")}</p>
     <p class="tagline">${esc(cfg.tagline || "South Denver Real Estate")}</p>
     <hr class="rule">
   </header>
+
+  ${imgUrl(cfg.heroImage) && safeUrl(cfg.websiteUrl) ? `<a class="hero" href="${esc(safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener">
+    <img src="${esc(imgUrl(cfg.heroImage))}" alt="${esc(cfg.agentName)}, ${esc(cfg.brandName || "")}">
+    <span class="hero-cap"><span class="eyebrow light">${esc(cfg.brandName || "Website")}</span><span class="hero-title">Explore homes and neighborhoods</span><span class="hero-cta">Visit ${esc(cfg.websiteUrl.replace(/^https:\/\//, "").replace(/\/$/, ""))} &rarr;</span></span>
+  </a>` : ""}
 
   <nav aria-label="Links">
     ${link(cfg.websiteUrl, "Visit My Website", (cfg.websiteUrl || "").replace(/^https:\/\//, "").replace(/\/$/, ""), true)}
@@ -166,6 +200,16 @@ export function renderLinkPage(cfg, listings) {
     ${link(cfg.bookingUrl, "Book a Call or Showing")}
     ${link(cfg.homeValueUrl, "What Is My Home Worth?")}
   </nav>
+
+  ${imgUrl(cfg.aboutImage) ? `<section class="about">
+    <a href="${esc(safeUrl(cfg.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener"><img src="${esc(imgUrl(cfg.aboutImage))}" alt="Meet ${esc(cfg.agentName)}" loading="lazy"></a>
+    <div>
+      <p class="eyebrow">Meet ${esc(cfg.firstName || cfg.agentName)}</p>
+      <h2>${esc(cfg.aboutTitle || "Your South Denver home, curated")}</h2>
+      <p>${esc(cfg.aboutText || "Helping buyers and sellers across Castle Rock, Castle Pines and the south metro with design-minded guidance and local know-how.")}</p>
+      <a class="text-link" href="${esc(safeUrl(cfg.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener">More about me &rarr;</a>
+    </div>
+  </section>` : ""}
 
   <section aria-labelledby="guides">
     <h2 id="guides">Local Guides</h2>

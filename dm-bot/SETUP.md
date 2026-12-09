@@ -1,4 +1,4 @@
-# Delana Links + DM Bot: Setup
+# The Lana Collection: Links + DM Bot: Setup
 
 One small server (a Cloudflare Worker) that does three things:
 
@@ -6,11 +6,11 @@ One small server (a Cloudflare Worker) that does three things:
 2. **Guide registration**: guides are gated. Visitors give name, email, phone, buyer/seller/just curious, timeframe and their main question. Each registration goes to **Follow Up Boss** and to **your email**, then they get the download.
 3. **Instagram + Facebook auto-replies**:
    - Comment or DM **"CASTLE ROCK"** (or any guide keyword): instant DM with that guide's registration link, plus a public "Sent! Check your DMs 📩".
-   - Comment on a listing post, or DM about a listing: Claude replies with that listing's facts from your sheet and its delanacollection.com link.
+   - Comment on a listing post, or DM about a listing: Claude replies with that listing's facts from your sheet and its thelanacollection.com link.
    - Any other DM: Claude answers from your listing data and offers booking or guides. Hot leads go to Follow Up Boss and trigger an email alert.
    - When you reply yourself from the Instagram/Meta inbox, the bot pauses for that person for 12 hours.
 
-Fair Housing guardrails, no rate or lending advice, and "I'll have Delana follow up" for anything not in your data are built into the reply rules (`src/core.js`, `buildSystemPrompt`).
+Fair Housing guardrails, no rate or lending advice, and "I'll have Lana follow up" for anything not in your data are built into the reply rules (`src/core.js`, `buildSystemPrompt`).
 
 ---
 
@@ -29,7 +29,7 @@ Fair Housing guardrails, no rate or lending advice, and "I'll have Delana follow
 
 ## Step 1: Listings sheet
 1. Import `listings-template.csv` into a new Google Sheet. Keep the header row.
-2. One row per listing. `keyword` is the word people comment (e.g. `OAK`). `listing_url` is the page on delanacollection.com. `post_ids` holds the Instagram/Facebook post IDs for that listing (optional; lets any comment on that post count, with no keyword needed). `status`: Active / Coming Soon / Pending / Sold. Only Active and Coming Soon show on the link page.
+2. One row per listing. `keyword` is the word people comment (e.g. `OAK`). `listing_url` is the page on thelanacollection.com. `post_ids` holds the Instagram/Facebook post IDs for that listing (optional; lets any comment on that post count, with no keyword needed). `status`: Active / Coming Soon / Pending / Sold. Only Active and Coming Soon show on the link page.
 3. File → Share → **Publish to web** → that sheet → **CSV** → copy the link into `LISTINGS_CSV_URL`.
 4. Edit the sheet any time. The bot picks up changes within 5 minutes.
 
@@ -46,7 +46,7 @@ npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put META_VERIFY_TOKEN    # any random phrase you make up
 npx wrangler deploy
 ```
-Put the deployed URL into `PUBLIC_URL` and deploy again. Optional: attach a custom domain such as `links.delanacollection.com` (Cloudflare → Workers → your worker → Domains).
+Put the deployed URL into `PUBLIC_URL` and deploy again. Optional: attach a custom domain such as `links.thelanacollection.com` (Cloudflare → Workers → your worker → Domains).
 
 **Put `PUBLIC_URL` in your Instagram bio.** That is your link-in-bio.
 
@@ -62,7 +62,7 @@ Put the deployed URL into `PUBLIC_URL` and deploy again. Optional: attach a cust
 7. Permissions to request in **App Review**: `instagram_basic`, `instagram_manage_messages`, `instagram_manage_comments`, `pages_messaging`, `pages_manage_metadata`, `pages_read_engagement`, `pages_manage_engagement`, `pages_show_list`. Complete **Business Verification**. Review usually takes 1–3 weeks. Until then the bot only answers people with a role on the app (you), which is how you test it.
 
 ## Step 4: Email alerts
-Resend → API key → secret `RESEND_API_KEY`; set `ALERT_EMAIL`. With no domain set up, Resend only sends to the email that owns the Resend account. To send from `alerts@delanacollection.com`, verify the domain in Resend and set `ALERT_FROM`.
+Resend → API key → secret `RESEND_API_KEY`; set `ALERT_EMAIL`. With no domain set up, Resend only sends to the email that owns the Resend account. To send from `alerts@thelanacollection.com`, verify the domain in Resend and set `ALERT_FROM`.
 
 ## Step 5: Test
 - Open `PUBLIC_URL`, register for a guide, and check that the lead appears in Follow Up Boss and your inbox.

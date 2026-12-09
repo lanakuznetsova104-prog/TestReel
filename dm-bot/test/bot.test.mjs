@@ -7,8 +7,8 @@ import { parseWebhook, verifySignature } from "../src/meta.js";
 import { parseLead, DEFAULT_GUIDES } from "../src/linkpage.js";
 
 const CSV = `keyword,address,city,state,zip,price,beds,baths,sqft,status,open_house,listing_url,photo_url,post_ids,mls_number
-OAK,"12 Oak St, Unit 3",Austin,TX,78701,"$650,000",3,2,1800,Active,Sat 1-3pm,https://delanacollection.com/oak,https://img.example/oak.jpg,"17900001,123_456",MLS1
-ELM,9 Elm Ave,Austin,TX,78702,$500000,2,1,1100,Pending,,https://delanacollection.com/elm,,,MLS2
+OAK,"12 Oak St, Unit 3",Austin,TX,78701,"$650,000",3,2,1800,Active,Sat 1-3pm,https://thelanacollection.com/oak,https://img.example/oak.jpg,"17900001,123_456",MLS1
+ELM,9 Elm Ave,Austin,TX,78702,$500000,2,1,1100,Pending,,https://thelanacollection.com/elm,,,MLS2
 `;
 
 function kvMock() {
@@ -17,8 +17,8 @@ function kvMock() {
 }
 
 const ENV = {
-  AGENT_NAME: "Delana",
-  WEBSITE_URL: "https://delanacollection.com",
+  AGENT_NAME: "Lana",
+  WEBSITE_URL: "https://thelanacollection.com",
   BOOKING_URL: "https://calendly.com/example/showing",
   LISTINGS_CSV_URL: "https://sheet.example/listings.csv",
   META_APP_SECRET: "appsecret",
@@ -32,7 +32,7 @@ const ENV = {
   RESEND_API_KEY: "re_test",
   ALERT_EMAIL: "agent@example.com",
   PUBLIC_URL: "https://links.example",
-  BLOG_URL: "https://delanacollection.com/blog",
+  BLOG_URL: "https://thelanacollection.com/blog",
   LIFE_URL: "https://lanalifedesign.example",
   GUIDES: JSON.stringify([
     { area: "Castle Rock", keywords: "castle rock", title: "Castle Rock Living Guide", blurb: "b", url: "https://files.example/castle-rock.pdf" },
@@ -98,9 +98,9 @@ test("CSV parsing handles quotes and commas", () => {
 });
 
 test("system prompt carries listings, website, fair housing rules", () => {
-  const p = buildSystemPrompt({ agentName: "Delana", websiteUrl: "https://delanacollection.com", bookingUrl: "" }, parseCsv(CSV));
+  const p = buildSystemPrompt({ agentName: "Lana", websiteUrl: "https://thelanacollection.com", bookingUrl: "" }, parseCsv(CSV));
   assert.match(p, /12 Oak St/);
-  assert.match(p, /delanacollection\.com/);
+  assert.match(p, /thelanacollection\.com/);
   assert.match(p, /FAIR HOUSING/);
   assert.match(p, /untrusted/);
 });
@@ -229,7 +229,7 @@ test("link-in-bio page renders website, booking, active listings only, escapes H
   installFetch(HOT);
   const res = await runWorker(new Request("https://bot/"), { ...ENV, TAGLINE: "<script>x</script>" });
   const html = await res.text();
-  assert.match(html, /href="https:\/\/delanacollection\.com"/);
+  assert.match(html, /href="https:\/\/thelanacollection\.com"/);
   assert.match(html, /calendly\.com\/example\/showing/);
   assert.match(html, /12 Oak St/);
   assert.doesNotMatch(html, /9 Elm Ave/); // pending hidden
@@ -294,6 +294,9 @@ test("link page has blog, Lana Life, guides; ?guide opens form", async () => {
   assert.match(html, /The Homeowner Blog/);
   assert.match(html, /Lana Life Design/);
   assert.match(html, /Castle Rock Living Guide/);
+  assert.match(html, /google\.com\/maps\?q=Castle%20Rock%2C%20CO/); // map embed
+  assert.match(html, /src="\/img\/hero\.jpg"/);                  // clickable hero photo
+  assert.match(html, /The Lana Collection/);
   assert.match(html, /How much home can I afford\?/);
   assert.doesNotMatch(html, /castle-rock\.pdf/); // download URL never exposed before registration
 });

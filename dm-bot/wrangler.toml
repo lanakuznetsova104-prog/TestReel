@@ -1,5 +1,10 @@
-name = "delana-links-bot"
+name = "lana-links-bot"
 main = "src/worker.js"
+
+# Photos and logo (public/img) are served as static files. They are kept out of git
+# because the GitHub repo is public; they upload with `wrangler deploy`.
+[assets]
+directory = "public"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
@@ -10,20 +15,25 @@ binding = "BOT_KV"
 id = "REPLACE_WITH_KV_ID"
 
 [vars]
-AGENT_NAME = "Delana"
+AGENT_NAME = "Lana Kuznetsova"
+BRAND_NAME = "The Lana Collection"
+FIRST_NAME = "Lana"
 TAGLINE = "South Denver Real Estate · Castle Rock · Castle Pines"
 BROKERAGE = ""
 LICENSE_NUMBER = ""
-WEBSITE_URL = "https://delanacollection.com"
+WEBSITE_URL = "https://thelanacollection.com"
 BLOG_URL = ""
 LIFE_URL = ""
 LIFE_LABEL = "Lana Life"
 LIFE_SUB = "Lana Life Design"
 BOOKING_URL = ""
 HOME_VALUE_URL = ""
-PHOTO_URL = ""
+PHOTO_URL = "/img/avatar.jpg"
+LOGO_URL = "/img/signature.png"
+HERO_IMAGE = "/img/hero.jpg"
+ABOUT_IMAGE = "/img/about.jpg"
 BRAND_COLOR = "#9a7b4f"
-PUBLIC_URL = ""          # this worker's URL, e.g. https://delana-links-bot.<you>.workers.dev or links.delanacollection.com
+PUBLIC_URL = ""          # this worker's URL, e.g. https://lana-links-bot.<you>.workers.dev or links.thelanacollection.com
 LISTINGS_CSV_URL = ""    # Google Sheet > File > Share > Publish to web > CSV
 ALERT_EMAIL = ""
 META_PAGE_ID = ""
