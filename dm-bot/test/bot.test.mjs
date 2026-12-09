@@ -13,7 +13,14 @@ ELM,9 Elm Ave,Austin,TX,78702,$500000,2,1,1100,Pending,,https://thelanacollectio
 
 function kvMock() {
   const m = new Map();
-  return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => void m.set(k, v) };
+  const meta = new Map();
+  return {
+    m,
+    get: async (k) => m.get(k) ?? null,
+    put: async (k, v, o = {}) => { m.set(k, v); meta.set(k, o.metadata ?? null); },
+    delete: async (k) => { m.delete(k); meta.delete(k); },
+    getWithMetadata: async (k) => ({ value: m.get(k) ?? null, metadata: meta.get(k) ?? null }),
+  };
 }
 
 const ENV = {
@@ -295,7 +302,7 @@ test("link page has blog, Lana Life, guides; ?guide opens form", async () => {
   assert.match(html, /Lana Life Design/);
   assert.match(html, /Castle Rock Living Guide/);
   assert.match(html, /google\.com\/maps\?q=Castle%20Rock%2C%20CO/); // map embed
-  assert.match(html, /src="\/img\/hero\.jpg"/);                  // clickable hero photo
+  assert.match(html, /src="\/img\/signature-white\.png"/);      // white signature on navy header
   assert.match(html, /The Lana Collection/);
   assert.match(html, /How much home can I afford\?/);
   assert.doesNotMatch(html, /castle-rock\.pdf/); // download URL never exposed before registration
@@ -306,4 +313,63 @@ test("FUB event for DM without contact info still tags IG handle", () => {
   assert.equal(ev.person.firstName, "Jo");
   assert.ok(ev.person.tags.includes("IG @jo1"));
   assert.equal(ev.person.emails, undefined);
+});
+
+// ---------- page editor ----------
+const AENV = (kv) => ({ ...ENV, ADMIN_PASSWORD: "s3cret-pass", BOT_KV: kv });
+const auth = { Authorization: "Bearer s3cret-pass" };
+
+test("editor is off without ADMIN_PASSWORD and rejects wrong passwords", async () => {
+  installFetch(HOT);
+  const kv = kvMock();
+  assert.equal((await runWorker(new Request("https://bot/admin/api/site"), { ...ENV, BOT_KV: kv })).status, 503);
+  assert.equal((await runWorker(new Request("https://bot/admin/api/site", { headers: { Authorization: "Bearer nope" } }), AENV(kv))).status, 401);
+  for (let i = 0; i < 10; i++) await runWorker(new Request("https://bot/admin/api/site", { headers: { Authorization: "Bearer x" } }), AENV(kv));
+  assert.equal((await runWorker(new Request("https://bot/admin/api/site", { headers: auth }), AENV(kv))).status, 429); // locked out
+  const page = await runWorker(new Request("https://bot/admin"), AENV(kvMock()));
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /Page Editor/);
+});
+
+test("editor: upload photo, save links/socials/gallery, page shows them, unsafe input dropped", async () => {
+  installFetch(HOT);
+  const kv = kvMock();
+  const env = AENV(kv);
+  const png = new Uint8Array([137, 80, 78, 71, 1, 2, 3]);
+  const up = await runWorker(new Request("https://bot/admin/api/media", { method: "POST", headers: { ...auth, "Content-Type": "image/png" }, body: png }), env);
+  const { url } = await up.json();
+  assert.match(url, /^\/media\/[a-f0-9-]{36}$/);
+  const img = await runWorker(new Request("https://bot" + url), env);
+  assert.equal(img.headers.get("content-type"), "image/png");
+  assert.equal((await img.arrayBuffer()).byteLength, png.length);
+  assert.equal((await runWorker(new Request("https://bot/admin/api/media", { method: "POST", headers: { ...auth, "Content-Type": "text/html" }, body: "<x>" }), env)).status, 415);
+
+  const { site } = await (await runWorker(new Request("https://bot/admin/api/site", { headers: auth }), env)).json();
+  site.images.headshot = url;
+  site.socials.instagram = "@thelanacollection";
+  site.socials.facebook = "javascript:alert(1)";
+  site.socials.phone = "303.847.6425";
+  site.links = [{ label: "Search Homes", sub: "All of Denver", url: "https://thelanacollection.com/search", highlight: true }, { label: "Bad", url: "javascript:alert(1)" }];
+  site.gallery = [{ img: url, caption: "Castle Pines <b>Estate</b>", url: "" }, { img: "javascript:x", caption: "nope" }];
+  site.colors.primary = "red;}</style><script>";
+  site.sections.guides = false;
+  const saved = await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
+  assert.equal(saved.status, 200);
+
+  const html = await (await runWorker(new Request("https://bot/"), env)).text();
+  assert.ok(html.includes(`src="${url}"`));                                   // uploaded headshot
+  assert.match(html, /href="https:\/\/www\.instagram\.com\/thelanacollection"/); // @handle -> URL
+  assert.match(html, /href="tel:3038476425"/);
+  assert.doesNotMatch(html, /javascript:/);
+  assert.match(html, /Search Homes/);
+  assert.match(html, /Castle Pines &lt;b&gt;Estate&lt;\/b&gt;/);              // caption escaped
+  assert.match(html, /--ink:#002349/);                                         // bad color ignored
+  assert.doesNotMatch(html, /id="guides"/);                                   // guides section hidden
+  assert.doesNotMatch(html, /The Homeowner Blog/);                             // her link list replaced defaults
+
+  // Replacing the headshot deletes the old upload.
+  site.images.headshot = "";
+  site.gallery = [];
+  await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
+  assert.equal((await runWorker(new Request("https://bot" + url), env)).status, 404);
 });

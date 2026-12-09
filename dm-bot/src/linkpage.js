@@ -1,5 +1,8 @@
 // Link-in-bio page (served at "/") with gated local-guide downloads, and its
 // registration handler (POST /lead) -> Follow Up Boss + email.
+// Content (photos, links, socials, colors, gallery) comes from the editable
+// site document (see site.js); guides + listings come from config / the sheet.
+import { defaultSite, SOCIALS, ICONS } from "./site.js";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -31,17 +34,30 @@ export const DEFAULT_GUIDES = [
 
 const SHOWN_STATUSES = new Set(["active", "coming soon", "coming_soon", "open house", "new", ""]);
 
-export function renderLinkPage(cfg, listings) {
+export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
+  const S = site.sections;
+  const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : d);
   const guides = (cfg.guides && cfg.guides.length ? cfg.guides : DEFAULT_GUIDES).map((g, i) => ({ ...g, id: i }));
   const featured = listings.filter(
     (l) => SHOWN_STATUSES.has((l.status || "").toLowerCase()) && (l.show_on_link_page || "yes").toLowerCase() !== "no"
   );
 
+  const okHref = (u) => (/^(mailto:|tel:)/i.test(String(u || "")) ? String(u) : safeUrl(u));
   const link = (href, label, sub = "", primary = false) =>
-    safeUrl(href)
-      ? `<a class="link${primary ? " primary" : ""}" href="${esc(safeUrl(href))}" target="_blank" rel="noopener">
+    okHref(href)
+      ? `<a class="link${primary ? " primary" : ""}" href="${esc(okHref(href))}"${/^https/i.test(okHref(href)) ? ' target="_blank" rel="noopener"' : ""}>
            <span class="link-label">${esc(label)}</span>${sub ? `<span class="link-sub">${esc(sub)}</span>` : ""}</a>`
       : "";
+  const socialIcons = SOCIALS.filter(({ key }) => okHref(site.socials[key]))
+    .map(({ key, label }) => `<a class="soc" href="${esc(okHref(site.socials[key]))}" aria-label="${esc(label)}" title="${esc(label)}"${/^https/i.test(site.socials[key]) ? ' target="_blank" rel="noopener"' : ""}>${ICONS[key]}</a>`)
+    .join("");
+  const galleryCards = site.gallery
+    .filter((g) => imgUrl(g.img))
+    .map((g) => {
+      const inner = `<img src="${esc(imgUrl(g.img))}" alt="${esc(g.caption || "Luxury home")}" loading="lazy">${g.caption ? `<span class="gcap">${esc(g.caption)}</span>` : ""}`;
+      return safeUrl(g.url) ? `<a class="gitem" href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener">${inner}</a>` : `<figure class="gitem">${inner}</figure>`;
+    })
+    .join("");
 
   const guideCards = guides
     .map(
@@ -86,36 +102,53 @@ export function renderLinkPage(cfg, listings) {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(cfg.agentName)}${cfg.brokerage ? ` · ${esc(cfg.brokerage)}` : ""}</title>
-<meta name="description" content="${esc(cfg.tagline || `South Denver real estate with ${cfg.agentName}`)}">
+<title>${esc(site.name)}${site.brand ? ` · ${esc(site.brand)}` : ""}</title>
+<meta name="description" content="${esc(site.tagline || `South Denver real estate with ${site.name}`)}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root {
-    --ivory:#faf8f4; --paper:#ffffff; --ink:#22211f; --muted:#6f6a62; --line:#e7e1d7;
-    --accent:${/^#[0-9a-f]{3,8}$/i.test(cfg.brandColor || "") ? cfg.brandColor : "#9a7b4f"};
+    --ivory:${hex(site.colors.background, "#f7f5f0")}; --paper:#ffffff; --ink:${hex(site.colors.primary, "#002349")}; --text:#1f2430; --muted:#646a76; --line:#e3e0d8;
+    --accent:${hex(site.colors.accent, "#b8975a")};
     --serif:"Cormorant Garamond", Georgia, "Times New Roman", serif;
     --sans:Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing:border-box; }
   html { -webkit-text-size-adjust:100%; }
-  body { margin:0; background:var(--ivory); color:var(--ink); font:400 17px/1.6 var(--sans); }
-  main { max-width:560px; margin:0 auto; padding:44px 22px 64px; }
+  body { margin:0; background:var(--ivory); color:var(--text); font:400 17px/1.6 var(--sans); }
+  main { max-width:560px; margin:0 auto; padding:0 22px 64px; }
+  .top { background:var(--ink); color:#fff; margin:0 -22px 28px; padding:46px 22px 34px; text-align:center; }
+  .top .avatar { width:132px; height:132px; border:2px solid var(--accent); padding:4px; background:transparent; }
+  .top .signature { width:min(270px, 72%); margin:16px auto 0; }
+  .top h1 { color:#fff; }
+  .top .brand { color:var(--accent); }
+  .top .tagline { color:rgba(255,255,255,.78); }
+  .socials { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
+  .soc { width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.35); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:background .2s, border-color .2s; }
+  .soc:hover { background:rgba(255,255,255,.1); border-color:var(--accent); }
+  .soc svg { width:20px; height:20px; }
+  .gallery { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
+  .gitem { position:relative; display:block; margin:0; border-radius:4px; overflow:hidden; color:#fff; text-decoration:none; }
+  .gallery .gitem:first-child { grid-column:1 / -1; }
+  .gitem img { width:100%; aspect-ratio:4/5; object-fit:cover; display:block; transition:transform .6s; }
+  .gallery .gitem:first-child img { aspect-ratio:3/2; }
+  .gitem:hover img { transform:scale(1.03); }
+  .gcap { position:absolute; inset:auto 0 0 0; padding:36px 12px 10px; font:600 1.05rem/1.2 var(--serif); background:linear-gradient(to top, rgba(0,12,30,.72), rgba(0,12,30,0)); }
   header { text-align:center; margin-bottom:32px; }
   .avatar { width:112px; height:112px; border-radius:50%; object-fit:cover; border:1px solid var(--line); padding:4px; background:var(--paper); }
-  h1 { font:600 2.3rem/1.1 var(--serif); letter-spacing:.01em; margin:16px 0 6px; }
+  h1 { font:600 2.3rem/1.1 var(--serif); color:var(--ink); letter-spacing:.01em; margin:16px 0 6px; }
   .tagline { color:var(--muted); margin:0; font-size:.98rem; }
   .rule { width:48px; height:1px; background:var(--accent); margin:20px auto 0; border:0; }
-  h2 { font:600 1.65rem/1.2 var(--serif); margin:44px 0 6px; text-align:center; }
+  h2 { font:600 1.75rem/1.2 var(--serif); margin:46px 0 6px; text-align:center; color:var(--ink); }
   .section-sub { text-align:center; color:var(--muted); margin:0 0 20px; font-size:.95rem; }
   .eyebrow { font:600 .72rem/1 var(--sans); letter-spacing:.16em; text-transform:uppercase; color:var(--accent); margin:0 0 8px; }
   .link { display:block; text-align:center; padding:17px 18px; margin:12px 0; background:var(--paper); border:1px solid var(--line);
-          border-radius:4px; color:var(--ink); text-decoration:none; transition:border-color .2s, transform .2s; }
+          border-radius:4px; color:var(--ink); box-shadow:0 1px 2px rgba(0,20,50,.04); text-decoration:none; transition:border-color .2s, transform .2s; }
   .link:hover { border-color:var(--accent); transform:translateY(-1px); }
   .link.primary { background:var(--ink); border-color:var(--ink); color:#fff; }
   .link-label { display:block; font:500 1rem var(--sans); letter-spacing:.02em; }
   .link-sub { display:block; font-size:.82rem; color:var(--muted); margin-top:2px; }
-  .link.primary .link-sub { color:#cfc8bc; }
+  .link.primary .link-sub { color:rgba(255,255,255,.7); }
   .guide { background:var(--paper); border:1px solid var(--line); border-radius:4px; padding:24px 22px; margin:14px 0; text-align:center; }
   .guide h3, .listing h3 { font:600 1.35rem/1.25 var(--serif); margin:0 0 6px; }
   .guide p { color:var(--muted); margin:0 0 16px; font-size:.95rem; }
@@ -132,13 +165,6 @@ export function renderLinkPage(cfg, listings) {
   .center { text-align:center; margin-top:18px; }
   .signature { display:block; width:min(250px, 68%); height:auto; margin:14px auto 0; }
   .brand { font:600 .78rem/1 var(--sans); letter-spacing:.24em; text-transform:uppercase; margin:14px 0 6px; }
-  .hero { display:block; position:relative; border-radius:4px; overflow:hidden; margin:0 0 18px; color:#fff; text-decoration:none; }
-  .hero img { width:100%; aspect-ratio:4/5; object-fit:cover; object-position:70% 30%; display:block; transition:transform .6s; }
-  .hero:hover img { transform:scale(1.02); }
-  .hero-cap { position:absolute; inset:auto 0 0 0; padding:60px 22px 22px; background:linear-gradient(to top, rgba(20,18,16,.78), rgba(20,18,16,0)); display:flex; flex-direction:column; gap:6px; }
-  .eyebrow.light { color:#e9dcc6; margin:0; }
-  .hero-title { font:600 1.7rem/1.15 var(--serif); }
-  .hero-cta { font-size:.9rem; color:#f1ebe2; }
   .about { background:var(--paper); border:1px solid var(--line); border-radius:4px; overflow:hidden; margin:40px 0 0; }
   .about img { width:100%; aspect-ratio:1/1; object-fit:cover; object-position:50% 40%; display:block; }
   .about div { padding:22px; text-align:center; }
@@ -150,7 +176,7 @@ export function renderLinkPage(cfg, listings) {
   .maplink { display:inline-block; margin:0 0 18px; }
   .listing h3 a { color:inherit; text-decoration:none; }
   .row-links { display:flex; gap:18px; margin-top:10px !important; }
-  footer { text-align:center; color:var(--muted); font-size:.78rem; margin-top:52px; line-height:1.7; }
+  footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:56px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
 
   dialog { width:min(560px, 100%); max-height:100dvh; border:0; padding:0; border-radius:6px; background:var(--paper); color:var(--ink); }
   dialog::backdrop { background:rgba(24,22,20,.55); }
@@ -180,53 +206,46 @@ export function renderLinkPage(cfg, listings) {
 </head>
 <body>
 <main>
-  <header>
-    ${imgUrl(cfg.photoUrl) ? `<img class="avatar" src="${esc(imgUrl(cfg.photoUrl))}" alt="${esc(cfg.agentName)}">` : ""}
-    ${imgUrl(cfg.logoUrl) ? `<img class="signature" src="${esc(imgUrl(cfg.logoUrl))}" alt="${esc(cfg.agentName)}">` : `<h1>${esc(cfg.agentName)}</h1>`}
-    <p class="brand">${esc(cfg.brandName || "")}</p>
-    <p class="tagline">${esc(cfg.tagline || "South Denver Real Estate")}</p>
-    <hr class="rule">
+  <header class="top">
+    ${imgUrl(site.images.headshot) ? `<img class="avatar" src="${esc(imgUrl(site.images.headshot))}" alt="${esc(site.name)}">` : ""}
+    ${imgUrl(site.images.logo) ? `<img class="signature" src="${esc(imgUrl(site.images.logo))}" alt="${esc(site.name)}">` : `<h1>${esc(site.name)}</h1>`}
+    ${site.brand && !imgUrl(site.images.logo) ? `<p class="brand">${esc(site.brand)}</p>` : ""}
+    <p class="tagline">${esc(site.tagline)}</p>
+    ${socialIcons ? `<nav class="socials" aria-label="Social media">${socialIcons}</nav>` : ""}
   </header>
 
-  ${imgUrl(cfg.heroImage) && safeUrl(cfg.websiteUrl) ? `<a class="hero" href="${esc(safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener">
-    <img src="${esc(imgUrl(cfg.heroImage))}" alt="${esc(cfg.agentName)}, ${esc(cfg.brandName || "")}">
-    <span class="hero-cap"><span class="eyebrow light">${esc(cfg.brandName || "Website")}</span><span class="hero-title">Explore homes and neighborhoods</span><span class="hero-cta">Visit ${esc(cfg.websiteUrl.replace(/^https:\/\//, "").replace(/\/$/, ""))} &rarr;</span></span>
-  </a>` : ""}
-
   <nav aria-label="Links">
-    ${link(cfg.websiteUrl, "Visit My Website", (cfg.websiteUrl || "").replace(/^https:\/\//, "").replace(/\/$/, ""), true)}
-    ${link(cfg.blogUrl, "The Homeowner Blog", "Tips, market updates and home advice")}
-    ${link(cfg.lifeUrl, cfg.lifeLabel || "Lana Life", cfg.lifeSub || "Lana Life Design")}
-    ${link(cfg.bookingUrl, "Book a Call or Showing")}
-    ${link(cfg.homeValueUrl, "What Is My Home Worth?")}
+    ${site.links.map((l) => link(l.url, l.label, l.sub, l.highlight)).join("")}
   </nav>
 
-  ${imgUrl(cfg.aboutImage) ? `<section class="about">
-    <a href="${esc(safeUrl(cfg.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener"><img src="${esc(imgUrl(cfg.aboutImage))}" alt="Meet ${esc(cfg.agentName)}" loading="lazy"></a>
+  ${S.gallery && galleryCards ? `<section aria-labelledby="gal"><h2 id="gal">${esc(site.galleryTitle || "The Collection")}</h2><div class="gallery">${galleryCards}</div></section>` : ""}
+
+  ${S.about && imgUrl(site.images.about) ? `<section class="about">
+    <a href="${esc(safeUrl(site.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener"><img src="${esc(imgUrl(site.images.about))}" alt="Meet ${esc(site.name)}" loading="lazy"></a>
     <div>
-      <p class="eyebrow">Meet ${esc(cfg.firstName || cfg.agentName)}</p>
-      <h2>${esc(cfg.aboutTitle || "Your South Denver home, curated")}</h2>
-      <p>${esc(cfg.aboutText || "Helping buyers and sellers across Castle Rock, Castle Pines and the south metro with design-minded guidance and local know-how.")}</p>
-      <a class="text-link" href="${esc(safeUrl(cfg.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener">More about me &rarr;</a>
+      <p class="eyebrow">Meet ${esc((site.name || "").split(" ")[0])}</p>
+      <h2>${esc(site.aboutTitle)}</h2>
+      <p>${esc(site.aboutText)}</p>
+      <a class="text-link" href="${esc(safeUrl(site.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener">More about me &rarr;</a>
     </div>
   </section>` : ""}
 
-  <section aria-labelledby="guides">
+  ${S.guides ? `<section aria-labelledby="guides">
     <h2 id="guides">Local Guides</h2>
     <p class="section-sub">Living south of Denver: free guides to each community</p>
     ${guideCards}
-  </section>
+  </section>` : ""}
 
-  ${listingCards ? `<section aria-labelledby="listings"><h2 id="listings">Featured Homes</h2>${listingCards}</section>` : ""}
+  ${S.listings && listingCards ? `<section aria-labelledby="listings"><h2 id="listings">Featured Homes</h2>${listingCards}</section>` : ""}
 
-  <section aria-labelledby="ask">
+  ${S.question ? `<section aria-labelledby="ask">
     <h2 id="ask">Have a Question?</h2>
     <p class="section-sub">Rates, budget, buying or selling: ask me directly.</p>
     <div class="center"><button type="button" class="ghost" data-guide="">Ask a question</button></div>
-  </section>
+  </section>` : ""}
 
   <footer>
-    ${esc(cfg.agentName)}${cfg.brokerage ? `<br>${esc(cfg.brokerage)}` : ""}${cfg.license ? `<br>License ${esc(cfg.license)}` : ""}<br>Equal Housing Opportunity
+    ${esc(site.name)}${site.brand ? ` · ${esc(site.brand)}` : ""}${site.brokerage ? `<br>${esc(site.brokerage)}` : ""}${site.license ? `<br>License ${esc(site.license)}` : ""}<br>Equal Housing Opportunity
   </footer>
 </main>
 
@@ -252,7 +271,7 @@ export function renderLinkPage(cfg, listings) {
       <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button type="submit" class="solid">Register</button>
       <p class="err" id="err" role="alert"></p>
-      <p class="fine">By registering you agree to be contacted by ${esc(cfg.agentName)} by phone, text or email. No spam. Unsubscribe anytime.</p>
+      <p class="fine">By registering you agree to be contacted by ${esc(site.name)} by phone, text or email. No spam. Unsubscribe anytime.</p>
     </form>
     <div id="done" class="done" hidden>
       <p class="eyebrow">Thank you</p>
@@ -268,15 +287,16 @@ export function renderLinkPage(cfg, listings) {
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
   const q = form.elements.question, otherWrap = document.getElementById("other-wrap");
   q.addEventListener("change", () => { otherWrap.hidden = q.value !== "Something else"; });
-  document.querySelectorAll("[data-guide]").forEach((b) => b.addEventListener("click", () => {
-    const g = GUIDES.find((x) => String(x.id) === b.dataset.guide);
+  const openReg = (id) => {
+    const g = GUIDES.find((x) => String(x.id) === String(id));
     form.elements.guide.value = g ? g.id : "";
     document.getElementById("reg-area").textContent = g ? g.area : "";
     document.getElementById("reg-title").textContent = g ? g.title : "Ask me anything";
     dlg.showModal();
-  }));
+  };
+  document.querySelectorAll("[data-guide]").forEach((b) => b.addEventListener("click", () => openReg(b.dataset.guide)));
   const pre = new URLSearchParams(location.search).get("guide");
-  if (pre !== null) { const b = document.querySelector('[data-guide="' + CSS.escape(pre) + '"]'); if (b) b.click(); }
+  if (pre !== null && GUIDES.some((x) => String(x.id) === pre)) openReg(pre);
   document.querySelector("[data-close]").addEventListener("click", () => dlg.close());
   form.addEventListener("submit", async (e) => {
     e.preventDefault();

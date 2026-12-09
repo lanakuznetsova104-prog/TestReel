@@ -44,6 +44,7 @@ npx wrangler secret put ANTHROPIC_API_KEY
 npx wrangler secret put FUB_API_KEY
 npx wrangler secret put RESEND_API_KEY
 npx wrangler secret put META_VERIFY_TOKEN    # any random phrase you make up
+npx wrangler secret put ADMIN_PASSWORD       # password for your page editor (/admin), 12+ characters
 npx wrangler deploy
 ```
 Put the deployed URL into `PUBLIC_URL` and deploy again. Optional: attach a custom domain such as `links.thelanacollection.com` (Cloudflare → Workers → your worker → Domains).
@@ -74,6 +75,19 @@ Resend → API key → secret `RESEND_API_KEY`; set `ALERT_EMAIL`. With no domai
 - One private DM per comment, within 7 days of the comment.
 - The bot never cold-messages anyone.
 - About 200 automated DMs per hour per account.
+
+## Editing your page (no code)
+Open `PUBLIC_URL/admin` on your phone or computer and sign in with `ADMIN_PASSWORD`.
+- **Photos**: tap the Headshot, Featured photo or Logo frame and pick a photo. It is resized for you.
+- **Name & About**: tagline, bio, brokerage, license.
+- **Social icons**: paste a link or an @handle (Instagram, Facebook, YouTube, TikTok, Pinterest, LinkedIn, X, Zillow, email, phone). Blank = hidden.
+- **Link buttons**: add, rename, reorder (↑ ↓), delete; "Highlight" makes a button navy.
+- **Luxury home gallery**: up to 12 photos with a caption and optional link.
+- **Colors**: presets (Navy & Champagne is the default) or your own.
+- **Sections**: show/hide About, Gallery, Guides, Listings, Question.
+
+Tap **Save & publish**. The live page updates within a minute. Replaced photos are deleted automatically.
+After 10 wrong passwords the editor locks for 15 minutes.
 
 ## Changing things
 - Guides, keywords, PDF links: `GUIDES` in `wrangler.toml`.

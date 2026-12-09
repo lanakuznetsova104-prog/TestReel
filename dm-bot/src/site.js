@@ -1,0 +1,564 @@
+// Editable site content (the "mini Linktree/WordPress" part).
+// Everything Lana can change from /admin lives in one JSON document in KV
+// (key "site:v1"); photos she uploads live in KV under "media:<id>" and are
+// served at /media/<id>. Anything not saved yet falls back to defaults.
+
+export const SITE_KEY = "site:v1";
+const MAX_LINKS = 20;
+const MAX_GALLERY = 12;
+const MAX_MEDIA_BYTES = 4 * 1024 * 1024;
+const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// Social platforms shown as icons under the name. Order = display order.
+export const SOCIALS = [
+  { key: "instagram", label: "Instagram" },
+  { key: "facebook", label: "Facebook" },
+  { key: "youtube", label: "YouTube" },
+  { key: "tiktok", label: "TikTok" },
+  { key: "pinterest", label: "Pinterest" },
+  { key: "linkedin", label: "LinkedIn" },
+  { key: "x", label: "X" },
+  { key: "zillow", label: "Zillow" },
+  { key: "email", label: "Email" },
+  { key: "phone", label: "Call or text" },
+];
+
+// Simple line icons (24x24, stroke = currentColor).
+const P = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+export const ICONS = {
+  instagram: `<svg viewBox="0 0 24 24" ${P}><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg>`,
+  facebook: `<svg viewBox="0 0 24 24" ${P}><path d="M14.5 21v-7.5h2.6l.4-3h-3V8.6c0-.9.3-1.5 1.6-1.5h1.5V4.4a20 20 0 0 0-2.3-.1c-2.3 0-3.8 1.4-3.8 3.9v2.3H9v3h2.5V21"/></svg>`,
+  youtube: `<svg viewBox="0 0 24 24" ${P}><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="M10.5 9.3v5.4l4.5-2.7z" fill="currentColor"/></svg>`,
+  tiktok: `<svg viewBox="0 0 24 24" ${P}><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.4 2.6 2.1 4.2 4.8 4.4"/></svg>`,
+  pinterest: `<svg viewBox="0 0 24 24" ${P}><circle cx="12" cy="12" r="9"/><path d="M10.6 20.5l1.8-7.2"/><path d="M9.3 13.6c-.9-2.9 1-5.8 3.6-5.8 2.3 0 3.6 1.6 3.6 3.6 0 2.4-1.2 4.4-3 4.4-1 0-1.6-.8-1.4-1.8"/></svg>`,
+  linkedin: `<svg viewBox="0 0 24 24" ${P}><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 10.5V17M8 7.4v.1M11.5 17v-6.5M11.5 13.2c0-1.6 1-2.7 2.5-2.7s2.3 1 2.3 2.7V17"/></svg>`,
+  x: `<svg viewBox="0 0 24 24" ${P}><path d="M4 4l16 16M20 4L4 20"/></svg>`,
+  zillow: `<svg viewBox="0 0 24 24" ${P}><path d="M3 11l9-7 9 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M9.5 13.5h5l-5 4h5"/></svg>`,
+  email: `<svg viewBox="0 0 24 24" ${P}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6l8.5 7 8.5-7"/></svg>`,
+  phone: `<svg viewBox="0 0 24 24" ${P}><path d="M5 4h3.5l1.7 4.3-2.2 1.4a11 11 0 0 0 6.3 6.3l1.4-2.2L20 15.5V19a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/></svg>`,
+};
+
+// Color presets offered in the editor. Default = LIV Sotheby's navy with champagne.
+export const THEMES = [
+  { name: "Navy & Champagne", primary: "#002349", accent: "#b8975a", background: "#f7f5f0" },
+  { name: "Navy & White", primary: "#002349", accent: "#7f93ad", background: "#ffffff" },
+  { name: "Midnight & Blush", primary: "#1c2336", accent: "#c9a29b", background: "#faf6f4" },
+  { name: "Classic Black & Gold", primary: "#1a1a1a", accent: "#a8894f", background: "#faf8f4" },
+];
+
+// Defaults built from wrangler.toml vars, used until Lana saves her own.
+export function defaultSite(cfg) {
+  const host = (cfg.websiteUrl || "").replace(/^https:\/\//, "").replace(/\/$/, "");
+  return {
+    name: cfg.agentName || "",
+    brand: cfg.brandName || "",
+    tagline: cfg.tagline || "South Denver Real Estate",
+    aboutTitle: cfg.aboutTitle || "Your South Denver home, curated",
+    aboutText:
+      cfg.aboutText ||
+      "Helping buyers and sellers across Castle Rock, Castle Pines and the south metro with design-minded guidance and local know-how.",
+    aboutUrl: cfg.aboutUrl || "",
+    brokerage: cfg.brokerage || "",
+    license: cfg.license || "",
+    colors: { ...THEMES[0] },
+    images: {
+      headshot: cfg.photoUrl || "",
+      about: cfg.aboutImage || "",
+      logo: cfg.logoUrl || "",
+    },
+    socials: {
+      instagram: cfg.socials?.instagram || "",
+      facebook: cfg.socials?.facebook || "",
+      youtube: cfg.socials?.youtube || "",
+      tiktok: "",
+      pinterest: cfg.socials?.pinterest || "",
+      linkedin: "",
+      x: "",
+      zillow: "",
+      email: "",
+      phone: "",
+    },
+    links: [
+      { label: "Visit My Website", sub: host, url: cfg.websiteUrl || "", highlight: true },
+      { label: "The Homeowner Blog", sub: "Tips, market updates and home advice", url: cfg.blogUrl || "", highlight: false },
+      { label: cfg.lifeLabel || "Lana Life", sub: cfg.lifeSub || "Lana Life Design", url: cfg.lifeUrl || "", highlight: false },
+      { label: "Book a Call or Showing", sub: "", url: cfg.bookingUrl || "", highlight: false },
+      { label: "What Is My Home Worth?", sub: "", url: cfg.homeValueUrl || "", highlight: false },
+    ],
+    gallery: [],
+    galleryTitle: "The Collection",
+    sections: { about: true, gallery: true, guides: true, listings: true, question: true },
+  };
+}
+
+// ---------- validation ----------
+const clip = (s, n) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+const isHex = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ""));
+export const safeHttps = (u) => {
+  const s = String(u || "").trim();
+  return /^https:\/\/[^\s"'<>]+$/i.test(s) ? s.slice(0, 500) : "";
+};
+// Images: uploaded media, bundled /img files, or an https URL.
+export const safeImg = (u) => {
+  const s = String(u || "").trim();
+  if (/^\/media\/[a-f0-9-]{36}$/.test(s) || /^\/img\/[a-z0-9_.-]+$/i.test(s)) return s;
+  return safeHttps(s);
+};
+function safeSocial(key, v) {
+  const s = String(v || "").trim();
+  if (!s) return "";
+  if (key === "email") {
+    const e = s.replace(/^mailto:/i, "");
+    return /^[^\s@<>"']+@[^\s@<>"']+\.[^\s@<>"']+$/.test(e) ? `mailto:${e.slice(0, 120)}` : "";
+  }
+  if (key === "phone") {
+    const d = s.replace(/^tel:/i, "").replace(/[^\d+]/g, "");
+    return d.replace(/\D/g, "").length >= 7 ? `tel:${d.slice(0, 20)}` : "";
+  }
+  // Accept "@handle" or "handle" for Instagram/TikTok/X/Pinterest; full https URL otherwise.
+  const handle = s.replace(/^@/, "");
+  if (/^[a-z0-9._]{1,40}$/i.test(handle)) {
+    const base = { instagram: "https://www.instagram.com/", tiktok: "https://www.tiktok.com/@", x: "https://x.com/", pinterest: "https://www.pinterest.com/", facebook: "https://www.facebook.com/", youtube: "https://www.youtube.com/@" }[key];
+    if (base) return base + handle;
+  }
+  return safeHttps(s);
+}
+
+// Cleans whatever the editor sends. Never trusts the browser.
+export function sanitizeSite(input, defaults) {
+  const d = defaults;
+  const i = input && typeof input === "object" ? input : {};
+  const colors = i.colors || {};
+  const images = i.images || {};
+  const socials = i.socials || {};
+  const sections = i.sections || {};
+  return {
+    name: clip(i.name ?? d.name, 80),
+    brand: clip(i.brand ?? d.brand, 80),
+    tagline: clip(i.tagline ?? d.tagline, 140),
+    aboutTitle: clip(i.aboutTitle ?? d.aboutTitle, 120),
+    aboutText: clip(i.aboutText ?? d.aboutText, 900),
+    aboutUrl: safeHttps(i.aboutUrl ?? d.aboutUrl),
+    brokerage: clip(i.brokerage ?? d.brokerage, 120),
+    license: clip(i.license ?? d.license, 60),
+    colors: {
+      primary: isHex(colors.primary) ? colors.primary : d.colors.primary,
+      accent: isHex(colors.accent) ? colors.accent : d.colors.accent,
+      background: isHex(colors.background) ? colors.background : d.colors.background,
+    },
+    images: {
+      headshot: "headshot" in images ? safeImg(images.headshot) : d.images.headshot,
+      about: "about" in images ? safeImg(images.about) : d.images.about,
+      logo: "logo" in images ? safeImg(images.logo) : d.images.logo,
+    },
+    socials: Object.fromEntries(SOCIALS.map(({ key }) => [key, safeSocial(key, key in socials ? socials[key] : d.socials[key])])),
+    links: (Array.isArray(i.links) ? i.links : d.links)
+      .slice(0, MAX_LINKS)
+      .map((l) => ({ label: clip(l?.label, 80), sub: clip(l?.sub, 120), url: safeSocialOrHttps(l?.url), highlight: !!l?.highlight }))
+      .filter((l) => l.label),
+    gallery: (Array.isArray(i.gallery) ? i.gallery : d.gallery)
+      .slice(0, MAX_GALLERY)
+      .map((g) => ({ img: safeImg(g?.img), caption: clip(g?.caption, 100), url: safeHttps(g?.url) }))
+      .filter((g) => g.img),
+    galleryTitle: clip(i.galleryTitle ?? d.galleryTitle, 60),
+    sections: Object.fromEntries(Object.keys(d.sections).map((k) => [k, k in sections ? !!sections[k] : d.sections[k]])),
+  };
+}
+// Link buttons may point to a website, or be a mailto:/tel: button.
+function safeSocialOrHttps(u) {
+  const s = String(u || "").trim();
+  if (/^mailto:/i.test(s)) return safeSocial("email", s);
+  if (/^tel:/i.test(s)) return safeSocial("phone", s);
+  return safeHttps(s);
+}
+
+export async function loadSite(kv, cfg) {
+  const d = defaultSite(cfg);
+  if (!kv) return d;
+  const raw = await kv.get(SITE_KEY).catch(() => null);
+  if (!raw) return d;
+  try {
+    return sanitizeSite(JSON.parse(raw), d);
+  } catch {
+    return d;
+  }
+}
+
+const mediaIds = (site) =>
+  [site.images.headshot, site.images.about, site.images.logo, ...site.gallery.map((g) => g.img)]
+    .map((u) => /^\/media\/([a-f0-9-]{36})$/.exec(u || "")?.[1])
+    .filter(Boolean);
+
+// ---------- admin auth ----------
+async function sha256(s) {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+}
+async function passwordOk(given, expected) {
+  if (!expected || !given) return false;
+  const [a, b] = await Promise.all([sha256(given), sha256(expected)]);
+  let diff = 0;
+  for (let k = 0; k < a.length; k++) diff |= a[k] ^ b[k];
+  return diff === 0;
+}
+// Returns null when allowed, or a Response to send back.
+async function checkAdmin(request, env) {
+  if (!env.ADMIN_PASSWORD) return Response.json({ error: "Editor is off. Set the ADMIN_PASSWORD secret." }, { status: 503 });
+  const kv = env.BOT_KV;
+  const ip = request.headers.get("cf-connecting-ip") || "local";
+  const failKey = `adminfail:${ip}`;
+  const fails = kv ? Number((await kv.get(failKey)) || 0) : 0;
+  if (fails >= 10) return Response.json({ error: "Too many attempts. Try again in 15 minutes." }, { status: 429 });
+  const given = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  if (await passwordOk(given, env.ADMIN_PASSWORD)) return null;
+  if (kv) await kv.put(failKey, String(fails + 1), { expirationTtl: 900 });
+  return Response.json({ error: "Wrong password" }, { status: 401 });
+}
+
+// Handles /admin, /admin/api/*, /media/*. Returns a Response, or null if not ours.
+export async function handleSiteRoutes(request, env, cfg) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const kv = env.BOT_KV;
+
+  if (request.method === "GET" && path.startsWith("/media/")) {
+    const id = path.slice(7);
+    if (!/^[a-f0-9-]{36}$/.test(id) || !kv) return new Response("Not found", { status: 404 });
+    const { value, metadata } = await kv.getWithMetadata(`media:${id}`, { type: "arrayBuffer" });
+    if (!value) return new Response("Not found", { status: 404 });
+    return new Response(value, {
+      headers: {
+        "Content-Type": MEDIA_TYPES.has(metadata?.type) ? metadata.type : "image/jpeg",
+        "Cache-Control": "public, max-age=31536000, immutable",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
+  if (request.method === "GET" && (path === "/admin" || path === "/admin/")) {
+    return new Response(renderAdmin(cfg), {
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex",
+        "X-Frame-Options": "DENY",
+        "Referrer-Policy": "no-referrer",
+      },
+    });
+  }
+
+  if (!path.startsWith("/admin/api/")) return null;
+  const denied = await checkAdmin(request, env);
+  if (denied) return denied;
+  if (!kv) return Response.json({ error: "KV storage is not set up (BOT_KV)." }, { status: 503 });
+  const defaults = defaultSite(cfg);
+
+  if (path === "/admin/api/site" && request.method === "GET") {
+    return Response.json({ site: await loadSite(kv, cfg), socials: SOCIALS, themes: THEMES });
+  }
+
+  if (path === "/admin/api/site" && request.method === "PUT") {
+    const body = await request.json().catch(() => null);
+    if (!body) return Response.json({ error: "Bad data" }, { status: 400 });
+    const before = await loadSite(kv, cfg);
+    const site = sanitizeSite(body, defaults);
+    await kv.put(SITE_KEY, JSON.stringify(site));
+    // Delete photos that were replaced or removed.
+    const keep = new Set(mediaIds(site));
+    await Promise.all(mediaIds(before).filter((id) => !keep.has(id)).map((id) => kv.delete(`media:${id}`)));
+    return Response.json({ ok: true, site });
+  }
+
+  if (path === "/admin/api/media" && request.method === "POST") {
+    const type = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
+    if (!MEDIA_TYPES.has(type)) return Response.json({ error: "Use a JPG, PNG or WebP photo." }, { status: 415 });
+    const buf = await request.arrayBuffer();
+    if (!buf.byteLength || buf.byteLength > MAX_MEDIA_BYTES) return Response.json({ error: "Photo is too large." }, { status: 413 });
+    const id = crypto.randomUUID();
+    await kv.put(`media:${id}`, buf, { metadata: { type } });
+    return Response.json({ ok: true, url: `/media/${id}` });
+  }
+
+  return Response.json({ error: "Not found" }, { status: 404 });
+}
+
+// ---------- the editor page ----------
+function renderAdmin(cfg) {
+  const name = String(cfg.brandName || "Your page").replace(/[<>&"]/g, "");
+  return `<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Edit page · ${name}</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#002349; --gold:#b8975a; --bg:#f4f2ee; --line:#dfdad1; --muted:#6c6860; --serif:"Cormorant Garamond", Georgia, serif; --sans:Inter, -apple-system, "Segoe UI", sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:#1d1d1d; font:400 16px/1.5 var(--sans); }
+  header.bar { position:sticky; top:0; z-index:5; background:var(--navy); color:#fff; display:flex; align-items:center; gap:12px; padding:12px 18px; }
+  header.bar h1 { font:600 1.35rem var(--serif); margin:0; flex:1; letter-spacing:.02em; }
+  header.bar a { color:#fff; font-size:.88rem; }
+  main { max-width:760px; margin:0 auto; padding:22px 16px 120px; }
+  section.card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin:0 0 18px; }
+  h2 { font:600 1.45rem var(--serif); margin:0 0 4px; color:var(--navy); }
+  .hint { color:var(--muted); font-size:.88rem; margin:0 0 16px; }
+  label { display:block; font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin:12px 0 5px; color:#333; }
+  input[type=text], input[type=url], input[type=password], textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fcfbf9; }
+  input:focus, textarea:focus { outline:2px solid var(--gold); border-color:transparent; }
+  textarea { min-height:90px; resize:vertical; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
+  button { font:600 .9rem var(--sans); border-radius:6px; cursor:pointer; padding:10px 14px; border:1px solid var(--navy); background:#fff; color:var(--navy); }
+  button.primary { background:var(--navy); color:#fff; }
+  button.small { padding:6px 10px; font-size:.8rem; }
+  button.danger { border-color:#b5483f; color:#b5483f; }
+  .frames { display:flex; gap:18px; flex-wrap:wrap; }
+  .frame { position:relative; width:150px; cursor:pointer; text-align:center; }
+  .frame .box { width:150px; height:150px; border:2px dashed var(--gold); border-radius:8px; background:#faf7f1 center/cover no-repeat; display:flex; align-items:center; justify-content:center; color:var(--muted); font-size:.82rem; padding:10px; }
+  .frame.round .box { border-radius:50%; }
+  .frame.tall .box { height:190px; }
+  .frame .box.filled { border-style:solid; color:transparent; }
+  .frame .cap { font-size:.8rem; font-weight:600; margin-top:6px; }
+  .frame .busy { position:absolute; inset:0 0 auto 0; height:150px; display:none; align-items:center; justify-content:center; background:rgba(255,255,255,.7); font-size:.85rem; }
+  .frame.loading .busy { display:flex; }
+  .row { border:1px solid var(--line); border-radius:8px; padding:12px; margin:0 0 10px; background:#fcfbf9; }
+  .row .tools { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; align-items:center; }
+  .row .tools .sp { flex:1; }
+  .check { display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; font-weight:500; font-size:.9rem; margin:0; }
+  .gal { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; }
+  .gal .row { margin:0; }
+  .gal .frame, .gal .frame .box { width:100%; }
+  .gal .frame .box { height:auto; aspect-ratio:4/5; }
+  .gal .frame .busy { height:100%; }
+  .social { display:grid; grid-template-columns:120px 1fr; gap:8px; align-items:center; margin:6px 0; }
+  .social span { font-size:.88rem; font-weight:600; }
+  .themes { display:flex; gap:10px; flex-wrap:wrap; }
+  .theme { display:flex; align-items:center; gap:8px; border:1px solid var(--line); background:#fff; color:#222; }
+  .sw { width:18px; height:18px; border-radius:50%; display:inline-block; border:1px solid rgba(0,0,0,.1); }
+  .colors { display:flex; gap:18px; flex-wrap:wrap; margin-top:10px; }
+  .colors label { margin:0; }
+  .savebar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:12px 16px; display:flex; gap:12px; align-items:center; justify-content:center; z-index:5; }
+  .status { font-size:.88rem; color:var(--muted); min-width:140px; }
+  #login { max-width:380px; margin:12vh auto; }
+  .err { color:#b5483f; font-size:.9rem; min-height:1.2em; }
+  @media (max-width:560px) { .grid2 { grid-template-columns:1fr; } .frame, .frame .box { width:130px; } .frame .box { height:130px; } .social { grid-template-columns:96px 1fr; } }
+</style></head>
+<body>
+<header class="bar"><h1>${name} · Page Editor</h1><a href="/" target="_blank" rel="noopener">View page ↗</a></header>
+
+<section class="card" id="login">
+  <h2>Sign in</h2>
+  <p class="hint">Enter your editor password.</p>
+  <form id="loginForm"><input type="password" id="pw" autocomplete="current-password" required>
+  <p class="err" id="loginErr"></p><button class="primary" type="submit">Sign in</button></form>
+</section>
+
+<main id="app" hidden>
+  <section class="card">
+    <h2>Photos</h2>
+    <p class="hint">Tap a frame to upload. Photos are resized automatically. Use your best, brightest images.</p>
+    <div class="frames">
+      <div class="frame round" data-img="headshot"><div class="box">Tap to add your headshot</div><div class="busy">Uploading…</div><div class="cap">Headshot</div></div>
+      <div class="frame tall" data-img="about"><div class="box">Tap to add a second photo</div><div class="busy">Uploading…</div><div class="cap">Featured photo</div></div>
+      <div class="frame" data-img="logo" data-png="1"><div class="box" style="background-color:var(--navy);background-size:contain;background-origin:content-box">Tap to add a logo (white PNG)</div><div class="busy">Uploading…</div><div class="cap">Signature logo</div></div>
+    </div>
+    <div class="tools" style="margin-top:10px"><button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button></div>
+  </section>
+
+  <section class="card">
+    <h2>Name &amp; About</h2>
+    <div class="grid2">
+      <div><label for="name">Name</label><input type="text" id="name" data-f="name" maxlength="80"></div>
+      <div><label for="brand">Brand</label><input type="text" id="brand" data-f="brand" maxlength="80"></div>
+    </div>
+    <label for="tagline">Tagline</label><input type="text" id="tagline" data-f="tagline" maxlength="140">
+    <label for="aboutTitle">About headline</label><input type="text" id="aboutTitle" data-f="aboutTitle" maxlength="120">
+    <label for="aboutText">About text</label><textarea id="aboutText" data-f="aboutText" maxlength="900"></textarea>
+    <label for="aboutUrl">"More about me" link</label><input type="url" id="aboutUrl" data-f="aboutUrl" placeholder="https://">
+    <div class="grid2">
+      <div><label for="brokerage">Brokerage</label><input type="text" id="brokerage" data-f="brokerage" maxlength="120"></div>
+      <div><label for="license">License #</label><input type="text" id="license" data-f="license" maxlength="60"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Social Icons</h2>
+    <p class="hint">Paste a link or just your @handle. Leave blank to hide an icon.</p>
+    <div id="socials"></div>
+  </section>
+
+  <section class="card">
+    <h2>Link Buttons</h2>
+    <p class="hint">Your buttons, top to bottom. Use ↑ ↓ to reorder. "Highlight" makes a button navy.</p>
+    <div id="links"></div>
+    <button type="button" id="addLink">+ Add a button</button>
+  </section>
+
+  <section class="card">
+    <h2>Luxury Home Gallery</h2>
+    <p class="hint">Up to 12 photos. Add a caption (e.g. "Castle Pines Village · Just Listed") and an optional link.</p>
+    <label for="galleryTitle">Gallery title</label><input type="text" id="galleryTitle" data-f="galleryTitle" maxlength="60">
+    <div class="gal" id="gallery" style="margin-top:14px"></div>
+    <p style="margin-top:14px"><button type="button" id="addPhoto">+ Add a photo</button></p>
+  </section>
+
+  <section class="card">
+    <h2>Colors</h2>
+    <div class="themes" id="themes"></div>
+    <div class="colors">
+      <label>Main <input type="color" id="c-primary"></label>
+      <label>Accent <input type="color" id="c-accent"></label>
+      <label>Background <input type="color" id="c-background"></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Sections</h2>
+    <p class="hint">Show or hide parts of your page.</p>
+    <label class="check"><input type="checkbox" data-s="about"> About me</label>
+    <label class="check"><input type="checkbox" data-s="gallery"> Luxury home gallery</label>
+    <label class="check"><input type="checkbox" data-s="guides"> Local guides</label>
+    <label class="check"><input type="checkbox" data-s="listings"> Featured listings (from your sheet)</label>
+    <label class="check"><input type="checkbox" data-s="question"> "Have a question?" button</label>
+  </section>
+</main>
+
+<div class="savebar" id="savebar" hidden><span class="status" id="status">All changes saved</span><button class="primary" type="button" id="save">Save &amp; publish</button></div>
+<input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+
+<script>
+(() => {
+  let pw = sessionStorage.getItem("pw") || "";
+  let site = null, SOCIALS = [], THEMES = [], dirty = false;
+  const $ = (s) => document.querySelector(s);
+  const api = async (path, opts = {}) => {
+    const r = await fetch(path, { ...opts, headers: { ...(opts.headers || {}), Authorization: "Bearer " + pw } });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.error || "Error " + r.status), { status: r.status });
+    return data;
+  };
+  const el = (tag, props = {}, kids = []) => { const e = document.createElement(tag); Object.assign(e, props); kids.forEach((k) => e.append(k)); return e; };
+  const mark = () => { dirty = true; $("#status").textContent = "Unsaved changes"; };
+  window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  async function login() {
+    try {
+      const data = await api("/admin/api/site");
+      sessionStorage.setItem("pw", pw);
+      site = data.site; SOCIALS = data.socials; THEMES = data.themes;
+      $("#login").hidden = true; $("#app").hidden = false; $("#savebar").hidden = false;
+      render();
+    } catch (e) {
+      sessionStorage.removeItem("pw");
+      $("#login").hidden = false; $("#loginErr").textContent = e.message;
+    }
+  }
+  $("#loginForm").addEventListener("submit", (e) => { e.preventDefault(); pw = $("#pw").value; login(); });
+  if (pw) login();
+
+  // Resize in the browser so phone photos (often 5-10 MB) upload fast.
+  async function shrink(file, keepPng) {
+    const img = await createImageBitmap(file).catch(() => null);
+    if (!img) throw new Error("Could not read that photo. Try a JPG or PNG.");
+    const max = 1800, s = Math.min(1, max / Math.max(img.width, img.height));
+    const c = el("canvas", { width: Math.round(img.width * s), height: Math.round(img.height * s) });
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    const type = keepPng ? "image/png" : "image/jpeg";
+    return await new Promise((res) => c.toBlob(res, type, 0.86));
+  }
+  let pick = null;
+  $("#file").addEventListener("change", async () => {
+    const f = $("#file").files[0]; $("#file").value = "";
+    if (f && pick) pick(f);
+  });
+  function choose(frame, keepPng, done) {
+    pick = async (f) => {
+      frame.classList.add("loading");
+      try {
+        const blob = await shrink(f, keepPng);
+        const r = await api("/admin/api/media", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+        done(r.url); mark(); render();
+      } catch (e) { alert(e.message); }
+      finally { frame.classList.remove("loading"); }
+    };
+    $("#file").click();
+  }
+  const paint = (box, url) => { box.classList.toggle("filled", !!url); box.style.backgroundImage = url ? "url('" + url + "')" : ""; };
+
+  function render() {
+    document.querySelectorAll("[data-f]").forEach((i) => { i.value = site[i.dataset.f] || ""; i.oninput = () => { site[i.dataset.f] = i.value; mark(); }; });
+    document.querySelectorAll("[data-img]").forEach((f) => {
+      paint(f.querySelector(".box"), site.images[f.dataset.img]);
+      f.onclick = () => choose(f, !!f.dataset.png, (u) => { site.images[f.dataset.img] = u; });
+    });
+    document.querySelectorAll("[data-clear]").forEach((b) => b.onclick = () => { site.images[b.dataset.clear] = ""; mark(); render(); });
+    document.querySelectorAll("[data-s]").forEach((c) => { c.checked = !!site.sections[c.dataset.s]; c.onchange = () => { site.sections[c.dataset.s] = c.checked; mark(); }; });
+
+    const so = $("#socials"); so.innerHTML = "";
+    SOCIALS.forEach(({ key, label }) => {
+      const shown = String(site.socials[key] || "").replace(/^mailto:|^tel:/, "");
+      const inp = el("input", { type: "text", value: shown, placeholder: key === "email" ? "you@email.com" : key === "phone" ? "303-555-0100" : "https:// or @handle" });
+      inp.oninput = () => { site.socials[key] = inp.value; mark(); };
+      so.append(el("div", { className: "social" }, [el("span", { textContent: label }), inp]));
+    });
+
+    const ls = $("#links"); ls.innerHTML = "";
+    site.links.forEach((l, i) => {
+      const f = (k, ph) => { const x = el("input", { type: "text", value: l[k] || "", placeholder: ph }); x.oninput = () => { l[k] = x.value; mark(); }; return x; };
+      const hl = el("input", { type: "checkbox", checked: !!l.highlight }); hl.onchange = () => { l.highlight = hl.checked; mark(); };
+      const move = (d) => { const j = i + d; if (j < 0 || j >= site.links.length) return; [site.links[i], site.links[j]] = [site.links[j], site.links[i]]; mark(); render(); };
+      ls.append(el("div", { className: "row" }, [
+        el("div", { className: "grid2" }, [el("div", {}, [el("label", { textContent: "Button text" }), f("label", "e.g. Search Homes")]), el("div", {}, [el("label", { textContent: "Small line under it (optional)" }), f("sub", "")])]),
+        el("label", { textContent: "Link" }), f("url", "https://"),
+        el("div", { className: "tools" }, [
+          el("label", { className: "check" }, [hl, " Highlight"]), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: "↑", onclick: () => move(-1) }),
+          el("button", { type: "button", className: "small", textContent: "↓", onclick: () => move(1) }),
+          el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { if (confirm("Delete this button?")) { site.links.splice(i, 1); mark(); render(); } } }),
+        ]),
+      ]));
+    });
+
+    const gl = $("#gallery"); gl.innerHTML = "";
+    site.gallery.forEach((g, i) => {
+      const box = el("div", { className: "box", textContent: "Tap to choose photo" }); paint(box, g.img);
+      const fr = el("div", { className: "frame" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
+      fr.onclick = () => choose(fr, false, (u) => { g.img = u; });
+      const cap = el("input", { type: "text", value: g.caption || "", placeholder: "Caption" }); cap.oninput = () => { g.caption = cap.value; mark(); };
+      const url = el("input", { type: "text", value: g.url || "", placeholder: "Link (optional) https://" }); url.oninput = () => { g.url = url.value; mark(); };
+      const move = (d) => { const j = i + d; if (j < 0 || j >= site.gallery.length) return; [site.gallery[i], site.gallery[j]] = [site.gallery[j], site.gallery[i]]; mark(); render(); };
+      gl.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Caption" }), cap, el("label", { textContent: "Link" }), url,
+        el("div", { className: "tools" }, [
+          el("button", { type: "button", className: "small", textContent: "←", onclick: () => move(-1) }),
+          el("button", { type: "button", className: "small", textContent: "→", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small danger", textContent: "Remove", onclick: () => { site.gallery.splice(i, 1); mark(); render(); } }),
+        ])]));
+    });
+
+    const th = $("#themes"); th.innerHTML = "";
+    THEMES.forEach((t) => th.append(el("button", { type: "button", className: "theme", onclick: () => { site.colors = { primary: t.primary, accent: t.accent, background: t.background }; mark(); render(); } },
+      [el("span", { className: "sw", style: "background:" + t.primary }), el("span", { className: "sw", style: "background:" + t.accent }), t.name])));
+    ["primary", "accent", "background"].forEach((k) => { const c = $("#c-" + k); c.value = site.colors[k]; c.oninput = () => { site.colors[k] = c.value; mark(); }; });
+  }
+
+  $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
+  $("#addPhoto").onclick = () => {
+    if (site.gallery.length >= 12) return alert("The gallery holds up to 12 photos.");
+    const g = { img: "", caption: "", url: "" };
+    const tmp = el("div");
+    choose(tmp, false, (u) => { g.img = u; site.gallery.push(g); });
+  };
+  $("#save").onclick = async () => {
+    const pending = site.gallery.filter((g) => !g.img).length;
+    $("#save").disabled = true; $("#status").textContent = "Saving…";
+    try {
+      const r = await api("/admin/api/site", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(site) });
+      site = r.site; dirty = false; render();
+      $("#status").textContent = "Saved. Live within a minute.";
+    } catch (e) {
+      $("#status").textContent = e.message;
+      if (e.status === 401) { $("#app").hidden = true; $("#savebar").hidden = true; $("#login").hidden = false; }
+    } finally { $("#save").disabled = false; }
+  };
+})();
+</script>
+</body></html>`;
+}

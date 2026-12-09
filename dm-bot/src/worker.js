@@ -4,6 +4,7 @@ import { handleMessage, parseCsv } from "./core.js";
 import { verifySignature, parseWebhook, graphClient } from "./meta.js";
 import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, DEFAULT_GUIDES } from "./linkpage.js";
 import { sendToFub, sendAlert } from "./core.js";
+import { handleSiteRoutes, loadSite } from "./site.js";
 
 let listingsCache = { at: 0, data: [] };
 
@@ -15,8 +16,7 @@ export function config(env) {
     websiteUrl: env.WEBSITE_URL || "https://thelanacollection.com",
     brandName: env.BRAND_NAME || "The Lana Collection",
     firstName: env.FIRST_NAME || "Lana",
-    logoUrl: env.LOGO_URL ?? "/img/signature.png",
-    heroImage: env.HERO_IMAGE ?? "/img/hero.jpg",
+    logoUrl: env.LOGO_URL ?? "/img/signature-white.png",
     aboutImage: env.ABOUT_IMAGE ?? "/img/about.jpg",
     aboutUrl: env.ABOUT_URL || "",
     aboutTitle: env.ABOUT_TITLE || "",
@@ -25,6 +25,12 @@ export function config(env) {
     homeValueUrl: env.HOME_VALUE_URL || "",
     photoUrl: env.PHOTO_URL ?? "/img/avatar.jpg",
     tagline: env.TAGLINE || "",
+    socials: {
+      instagram: env.INSTAGRAM_URL ?? "",
+      facebook: env.FACEBOOK_URL ?? "",
+      youtube: env.YOUTUBE_URL ?? "",
+      pinterest: env.PINTEREST_URL ?? "",
+    },
     license: env.LICENSE_NUMBER || "",
     brandColor: env.BRAND_COLOR || "",
     leadMagnets: env.LEAD_MAGNETS ? JSON.parse(env.LEAD_MAGNETS) : [],
@@ -197,10 +203,17 @@ export default {
 
     // Link-in-bio page.
     if (request.method === "GET" && url.pathname === "/") {
-      const listings = await loadListings(env, fetch).catch(() => []);
-      return new Response(renderLinkPage(config(env), listings), {
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+      const cfg = config(env);
+      const [listings, site] = await Promise.all([loadListings(env, fetch).catch(() => []), loadSite(env.BOT_KV, cfg)]);
+      return new Response(renderLinkPage(cfg, listings, site), {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=60" },
       });
+    }
+
+    // Page editor (/admin), its API, and uploaded photos (/media/...).
+    if (url.pathname.startsWith("/admin") || url.pathname.startsWith("/media/")) {
+      const r = await handleSiteRoutes(request, env, config(env));
+      if (r) return r;
     }
 
     // Registration form on the link-in-bio page.

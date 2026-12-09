@@ -1,12 +1,12 @@
 name = "lana-links-bot"
 main = "src/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
 
 # Photos and logo (public/img) are served as static files. They are kept out of git
 # because the GitHub repo is public; they upload with `wrangler deploy`.
 [assets]
 directory = "public"
-compatibility_date = "2026-12-01"
-compatibility_flags = ["nodejs_compat"]
 
 # Conversation memory, duplicate protection, human-takeover pauses.
 # Create with: npx wrangler kv namespace create BOT_KV   (paste the id below)
@@ -19,7 +19,7 @@ AGENT_NAME = "Lana Kuznetsova"
 BRAND_NAME = "The Lana Collection"
 FIRST_NAME = "Lana"
 TAGLINE = "South Denver Real Estate · Castle Rock · Castle Pines"
-BROKERAGE = ""
+BROKERAGE = "LIV Sotheby's International Realty"
 LICENSE_NUMBER = ""
 WEBSITE_URL = "https://thelanacollection.com"
 BLOG_URL = ""
@@ -29,10 +29,14 @@ LIFE_SUB = "Lana Life Design"
 BOOKING_URL = ""
 HOME_VALUE_URL = ""
 PHOTO_URL = "/img/avatar.jpg"
-LOGO_URL = "/img/signature.png"
-HERO_IMAGE = "/img/hero.jpg"
+LOGO_URL = "/img/signature-white.png"
 ABOUT_IMAGE = "/img/about.jpg"
-BRAND_COLOR = "#9a7b4f"
+# Defaults only: once you save in the editor (/admin), the editor wins.
+# Social links below are a best guess from @TheLanaCollection; check them in the editor.
+INSTAGRAM_URL = "https://www.instagram.com/thelanacollection"
+FACEBOOK_URL = ""
+YOUTUBE_URL = ""
+PINTEREST_URL = ""
 PUBLIC_URL = ""          # this worker's URL, e.g. https://lana-links-bot.<you>.workers.dev or links.thelanacollection.com
 LISTINGS_CSV_URL = ""    # Google Sheet > File > Share > Publish to web > CSV
 ALERT_EMAIL = ""
@@ -51,4 +55,4 @@ GUIDES = '''[
 ]'''
 
 # Secrets (never put these above). Set each with: npx wrangler secret put NAME
-#   ANTHROPIC_API_KEY, META_APP_SECRET, META_PAGE_TOKEN, META_VERIFY_TOKEN, FUB_API_KEY, RESEND_API_KEY
+#   ADMIN_PASSWORD (for the /admin page editor), ANTHROPIC_API_KEY, META_APP_SECRET, META_PAGE_TOKEN, META_VERIFY_TOKEN, FUB_API_KEY, RESEND_API_KEY
