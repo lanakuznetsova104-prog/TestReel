@@ -258,16 +258,14 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .video iframe { width:100%; aspect-ratio:16/9; border:0; display:block; background:#000; }
   .video.tall iframe { aspect-ratio:9/16; max-height:80vh; }
   .video figcaption { padding:12px 16px; font:600 1.1rem/1.3 var(--serif); color:var(--ink); text-align:center; }
-  .reviews { display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; margin:18px -22px 16px; padding:4px 22px 10px; scroll-padding:0 22px; scrollbar-width:none; }
-  .reviews::-webkit-scrollbar { display:none; }
-  .review { flex:0 0 84%; scroll-snap-align:center; display:flex; flex-direction:column; justify-content:center; margin:0; background:var(--paper); border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:4px; padding:22px 22px 18px; text-align:center; }
+  .slide.review { flex-basis:86%; border-top:2px solid var(--accent); padding:30px 24px 24px; text-align:center; justify-content:center; min-height:250px; margin:0; }
   .stars { color:var(--accent); font-size:1.15rem; letter-spacing:.18em; margin-bottom:10px; }
   .stars .off { color:var(--line); }
+  section[aria-labelledby="reviews"] .dots { margin-bottom:18px; }
   .review blockquote { margin:0; font:italic 400 1.18rem/1.45 var(--serif); color:var(--ink); }
   .review blockquote::before { content:"\\201C"; } .review blockquote::after { content:"\\201D"; }
   .review figcaption { margin-top:12px; font:600 .78rem/1.4 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
   .review figcaption span { display:block; font-weight:400; letter-spacing:.06em; text-transform:none; color:var(--muted); margin-top:2px; }
-  .swipe-hint { text-align:center; color:var(--muted); font-size:.8rem; letter-spacing:.08em; margin:0 0 14px; }
   .lockup { text-align:center; margin:56px 0 0; padding-top:30px; border-top:1px solid var(--line); }
   .lockup img { width:min(260px, 70%); height:auto; }
   footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:36px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
@@ -341,12 +339,16 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
   ${S.reviews && (site.reviews || []).length ? `<section aria-labelledby="reviews">
     <h2 id="reviews">${esc(site.reviewsTitle || "See What Others Are Saying")}</h2>
-    <div class="reviews">${site.reviews.map((r) => `<figure class="review">
+    <p class="section-sub">Real words from real clients</p>
+    <div class="carousel">
+      <div class="track" aria-roledescription="carousel" aria-label="Client reviews">${site.reviews.map((r) => `<figure class="slide review">
       <div class="stars" role="img" aria-label="${Number(r.stars) || 5} out of 5 stars">${"\u2605".repeat(Number(r.stars) || 5)}<span class="off">${"\u2605".repeat(5 - (Number(r.stars) || 5))}</span></div>
       <blockquote>${esc(r.quote)}</blockquote>
       ${r.name ? `<figcaption>${esc(r.name)}<span>Google review</span></figcaption>` : ""}
     </figure>`).join("")}</div>
-    ${site.reviews.length > 1 ? `<p class="swipe-hint">Swipe for more &rarr;</p>` : ""}
+      ${site.reviews.length > 1 ? `<button type="button" class="arrow prev" aria-label="Previous review" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next review" data-dir="1">&#8250;</button>` : ""}
+    </div>
+    ${site.reviews.length > 1 ? `<div class="dots">${site.reviews.map((r, i) => `<button type="button" class="dot" aria-label="Show review ${i + 1}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}
     ${safeUrl(site.reviewsUrl) ? `<div class="center"><a class="text-link" href="${esc(safeUrl(site.reviewsUrl))}" target="_blank" rel="noopener">Read all reviews on Google &rarr;</a></div>` : ""}
   </section>` : ""}
 
