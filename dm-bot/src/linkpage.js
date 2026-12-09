@@ -375,6 +375,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
 <script>
   const GUIDES = ${JSON.stringify(guideMeta).replace(/</g, "\\u003c")};
+  const BOOKING = ${JSON.stringify(safeUrl(cfg.bookingUrl)).replace(/</g, "\\u003c")};
   document.querySelectorAll(".carousel").forEach((car) => {
     const track = car.querySelector(".track"), slides = [...track.children];
     const dotEls = [...car.parentElement.querySelectorAll(".dot")];
@@ -422,6 +423,11 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
         const a = document.createElement("a"); a.className = "link primary"; a.href = data.download_url; a.target = "_blank"; a.rel = "noopener";
         a.innerHTML = '<span class="link-label">Download your guide</span>';
         document.getElementById("done-link").appendChild(a);
+      }
+      if (BOOKING) {
+        const c = document.createElement("a"); c.className = "link"; c.href = BOOKING; c.target = "_blank"; c.rel = "noopener";
+        c.innerHTML = '<span class="link-label">Book a 30-minute strategy call</span><span class="link-sub">Get your question answered sooner</span>';
+        document.getElementById("done-link").appendChild(c);
       }
     } catch (x) {
       err.textContent = "Something went wrong. Please check your details and try again.";

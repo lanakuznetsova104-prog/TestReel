@@ -83,9 +83,9 @@ export function defaultSite(cfg) {
     },
     links: [
       { label: "Visit My Website", sub: host, url: cfg.websiteUrl || "", highlight: true },
+      { label: "Book a Strategy Call", sub: "30 minutes with Lana · pick a time that suits you", url: cfg.bookingUrl || "", highlight: false },
       { label: "The Homeowner Blog", sub: "Tips, market updates and home advice", url: cfg.blogUrl || "", highlight: false },
       { label: cfg.lifeLabel || "Lana Life", sub: cfg.lifeSub || "Lana Life Design", url: cfg.lifeUrl || "", highlight: false },
-      { label: "Book a Call or Showing", sub: "", url: cfg.bookingUrl || "", highlight: false },
       { label: "What Is My Home Worth?", sub: "", url: cfg.homeValueUrl || "", highlight: false },
     ],
     gallery: [],
