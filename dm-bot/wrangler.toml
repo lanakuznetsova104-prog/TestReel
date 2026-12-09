@@ -49,9 +49,17 @@ CLAUDE_EFFORT = "low"
 HUMAN_PAUSE_HOURS = "12"
 BOT_PAUSED = "false"
 GUIDES = '''[
- {"area":"Castle Rock","keywords":"castle rock","title":"Castle Rock Living Guide","blurb":"Neighborhoods, parks, trails, dining and market snapshot.","url":""},
- {"area":"Castle Pines","keywords":"castle pines","title":"Castle Pines Living Guide","blurb":"Golf, open space, communities and what homes cost.","url":""},
- {"area":"Greenwood Village","keywords":"greenwood village, greenwood","title":"Greenwood Village Living Guide","blurb":"Commute, amenities, neighborhoods and market snapshot.","url":""}
+ {"area": "Castle Pines", "keywords": "castle pines", "title": "Castle Pines Living Guide", "blurb": "Golf, open space, master-planned communities and what homes cost.", "url": ""},
+ {"area": "Castle Rock", "keywords": "castle rock", "title": "Castle Rock Living Guide", "blurb": "Neighborhoods, trails, downtown dining and a market snapshot.", "url": ""},
+ {"area": "Highlands Ranch", "keywords": "highlands ranch", "title": "Highlands Ranch Living Guide", "blurb": "Rec centers, trails, neighborhoods and what homes cost.", "url": ""},
+ {"area": "Greenwood Village", "keywords": "greenwood village, greenwood", "title": "Greenwood Village Living Guide", "blurb": "Commute, amenities, neighborhoods and a market snapshot.", "url": ""},
+ {"area": "Englewood", "keywords": "englewood, inglewood", "title": "Englewood Living Guide", "blurb": "Walkable neighborhoods, light rail, local shops and home values.", "url": ""},
+ {"area": "Lone Tree", "keywords": "lone tree", "title": "Lone Tree Living Guide", "blurb": "Park Meadows, light rail, newer communities and a market snapshot.", "url": ""},
+ {"area": "Parker", "keywords": "parker", "title": "Parker Living Guide", "blurb": "Historic Mainstreet, trails, neighborhoods and what homes cost.", "url": ""},
+ {"area": "Littleton", "keywords": "littleton", "title": "Littleton Living Guide", "blurb": "Historic downtown, parks, light rail and neighborhood prices.", "url": ""},
+ {"area": "Denver", "keywords": "denver", "title": "Denver Living Guide", "blurb": "City neighborhoods, lifestyle, commute and a market snapshot.", "url": ""},
+ {"area": "Centennial", "keywords": "centennial", "title": "Centennial Living Guide", "blurb": "Neighborhoods, parks, commute and a market snapshot.", "url": ""},
+ {"area": "Aurora", "keywords": "aurora", "title": "Aurora Living Guide", "blurb": "Neighborhoods, Southlands, reservoirs and a market snapshot.", "url": ""}
 ]'''
 
 # Secrets (never put these above). Set each with: npx wrangler secret put NAME

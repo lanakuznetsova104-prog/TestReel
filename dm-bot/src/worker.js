@@ -73,8 +73,12 @@ export function listingForComment(listings, mediaId, text) {
 }
 // "Comment CASTLE ROCK" style triggers. Each guide has comma-separated keywords
 // (defaults to its area name). Matches whole words, case-insensitive.
+// Only short messages ("Castle Rock", "Parker please!") trigger a guide; longer
+// questions ("what's the market like in Denver?") go to the AI, which can still
+// offer the guide link in its reply.
 export function guideForText(guides, text) {
   const t = " " + String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+  if (t.trim().split(/\s+/).length > 5) return -1;
   return (
     guides.findIndex((g) =>
       String(g.keywords || g.area || "")
@@ -163,7 +167,7 @@ export async function processEvent(ev, env, deps) {
     listing_keyword: ev.kind === "comment" ? listingForComment(listings, ev.media_id, ev.text) : "",
   };
 
-  const result = await handleMessage(input, cfg, {
+  const result = await handleMessage(input, { ...cfg, guides }, {
     client: deps.client,
     fetchFn: deps.fetchFn,
     kv,

@@ -279,6 +279,12 @@ test("guide keyword matching", () => {
   assert.equal(guideForText(g, "castle pines"), 1);
   assert.equal(guideForText(g, "love this kitchen"), -1);
   assert.equal(guideForText(g, "castlerocky"), -1);
+  assert.equal(guideForText(g, "what is the market like in castle rock right now"), -1); // long question -> AI
+  const all = DEFAULT_GUIDES;
+  assert.equal(all.length, 11);
+  assert.equal(all[guideForText(all, "Highlands Ranch")].area, "Highlands Ranch");
+  assert.equal(all[guideForText(all, "inglewood pls")].area, "Englewood");
+  assert.equal(all[guideForText(all, "AURORA")].area, "Aurora");
 });
 
 test("comment 'Castle Rock' -> DM with gated guide link + public reply, no AI call", async () => {

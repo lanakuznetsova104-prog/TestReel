@@ -6,7 +6,7 @@
 export const SITE_KEY = "site:v1";
 const MAX_LINKS = 20;
 const MAX_GALLERY = 12;
-const MAX_GUIDES = 10;
+const MAX_GUIDES = 16;
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024;
 const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -587,7 +587,7 @@ function renderAdmin(cfg) {
     ["primary", "accent", "background"].forEach((k) => { const c = $("#c-" + k); c.value = site.colors[k]; c.oninput = () => { site.colors[k] = c.value; mark(); }; });
   }
 
-  $("#addGuide").onclick = () => { if (site.guides.length >= 10) return alert("Up to 10 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "" }); mark(); render(); };
+  $("#addGuide").onclick = () => { if (site.guides.length >= 16) return alert("Up to 16 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "" }); mark(); render(); };
   $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
   $("#addPhoto").onclick = () => {
     if (site.gallery.length >= 12) return alert("The gallery holds up to 12 photos.");
