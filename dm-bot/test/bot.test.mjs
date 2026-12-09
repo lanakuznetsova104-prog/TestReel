@@ -301,7 +301,9 @@ test("link page has blog, Lana Life, guides; ?guide opens form", async () => {
   assert.match(html, /The Homeowner Blog/);
   assert.match(html, /Lana Life Design/);
   assert.match(html, /Castle Rock Living Guide/);
-  assert.match(html, /google\.com\/maps\?q=Castle%20Rock%2C%20CO/); // map embed
+  assert.match(html, /class="track"/);                              // swipe carousel
+  assert.match(html, /Learn about the neighborhood/);
+  assert.doesNotMatch(html, /output=embed/);                          // no map embeds
   assert.match(html, /src="\/img\/signature-white\.png"/);      // white signature on navy header
   assert.match(html, /The Lana Collection/);
   assert.match(html, /How much home can I afford\?/);
@@ -372,4 +374,27 @@ test("editor: upload photo, save links/socials/gallery, page shows them, unsafe 
   site.gallery = [];
   await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
   assert.equal((await runWorker(new Request("https://bot" + url), env)).status, 404);
+});
+
+test("guides edited in the editor drive the carousel, the comment trigger and the download", async () => {
+  const calls = installFetch(HOT);
+  const kv = kvMock();
+  const env = AENV(kv);
+  const { site } = await (await runWorker(new Request("https://bot/admin/api/site", { headers: auth }), env)).json();
+  assert.equal(site.guides[0].area, "Castle Rock");                    // seeded from wrangler GUIDES
+  site.guides = [{ area: "Parker", title: "Parker Living Guide", blurb: "x", keywords: "parker, parker co", image: "", learnUrl: "https://thelanacollection.com/parker", url: "https://files.example/parker.pdf" }];
+  await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
+
+  const html = await (await runWorker(new Request("https://bot/"), env)).text();
+  assert.match(html, /Parker Living Guide/);
+  assert.match(html, /href="https:\/\/thelanacollection\.com\/parker"/);
+  assert.doesNotMatch(html, /parker\.pdf/);                           // PDF stays hidden until registration
+
+  const raw = JSON.stringify({ object: "instagram", entry: [{ id: "IG1", changes: [{ field: "comments", value: { id: "C9", text: "PARKER!", from: { id: "U9", username: "m" }, media: { id: "1" } } }] }] });
+  await runWorker(new Request("https://bot/webhook", { method: "POST", body: raw, headers: { "x-hub-signature-256": sign(raw) } }), env);
+  const dm = JSON.parse(calls.find((c) => c.url.includes("/PAGE1/messages")).body);
+  assert.match(dm.message.text, /Parker Living Guide/);
+
+  const r = await runWorker(new Request("https://bot/lead", { method: "POST", body: JSON.stringify({ ...REG, guide: "0" }) }), env);
+  assert.equal((await r.json()).download_url, "https://files.example/parker.pdf");
 });

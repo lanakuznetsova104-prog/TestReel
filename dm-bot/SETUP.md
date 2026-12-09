@@ -83,6 +83,7 @@ Open `PUBLIC_URL/admin` on your phone or computer and sign in with `ADMIN_PASSWO
 - **Social icons**: paste a link or an @handle (Instagram, Facebook, YouTube, TikTok, Pinterest, LinkedIn, X, Zillow, email, phone). Blank = hidden.
 - **Link buttons**: add, rename, reorder (↑ ↓), delete; "Highlight" makes a button navy.
 - **Luxury home gallery**: up to 12 photos with a caption and optional link.
+- **Local guides (carousel)**: one slide per area: cover photo, title, description, comment words (e.g. "castle rock"), "Learn about the neighborhood" link to your website, and the PDF link (revealed only after someone registers). Comment words you save here are what the DM bot listens for.
 - **Colors**: presets (Navy & Champagne is the default) or your own.
 - **Sections**: show/hide About, Gallery, Guides, Listings, Question.
 
@@ -90,7 +91,7 @@ Tap **Save & publish**. The live page updates within a minute. Replaced photos a
 After 10 wrong passwords the editor locks for 15 minutes.
 
 ## Changing things
-- Guides, keywords, PDF links: `GUIDES` in `wrangler.toml`.
+- Guides: edit them in `/admin`. `GUIDES` in `wrangler.toml` is only the starting set.
 - Form choices (timeframes, questions): top of `src/linkpage.js`.
 - Tone and rules: `buildSystemPrompt` in `src/core.js`.
 - Tests: `npm test`.

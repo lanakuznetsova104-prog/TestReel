@@ -9,7 +9,6 @@ const esc = (s) =>
 const safeUrl = (u) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
 // Images may also be served from this worker (/img/...).
 const imgUrl = (u) => (/^\/[a-z0-9/_.-]+$/i.test(String(u || "")) ? u : safeUrl(u));
-export const mapEmbed = (q) => `https://www.google.com/maps?q=${encodeURIComponent(q)}&z=12&output=embed`;
 export const mapLink = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
 export const ROLES = ["Buying", "Selling", "Buying & selling", "Just curious"];
@@ -37,7 +36,7 @@ const SHOWN_STATUSES = new Set(["active", "coming soon", "coming_soon", "open ho
 export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   const S = site.sections;
   const hex = (c, d) => (/^#[0-9a-f]{6}$/i.test(c || "") ? c : d);
-  const guides = (cfg.guides && cfg.guides.length ? cfg.guides : DEFAULT_GUIDES).map((g, i) => ({ ...g, id: i }));
+  const guides = (site.guides || []).map((g, i) => ({ ...g, id: i }));
   const featured = listings.filter(
     (l) => SHOWN_STATUSES.has((l.status || "").toLowerCase()) && (l.show_on_link_page || "yes").toLowerCase() !== "no"
   );
@@ -59,18 +58,27 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     })
     .join("");
 
-  const guideCards = guides
-    .map(
-      (g) => `<article class="guide">
-        <p class="eyebrow">${esc(g.area)}</p>
-        <h3>${esc(g.title)}</h3>
-        <p>${esc(g.blurb || "")}</p>
-        <div class="map"><iframe title="Map of ${esc(g.area)}" src="${esc(mapEmbed(g.map || `${g.area}, CO`))}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
-        <a class="maplink" href="${esc(mapLink(g.map || `${g.area}, CO`))}" target="_blank" rel="noopener">Open ${esc(g.area)} in Google Maps</a>
-        <button type="button" class="ghost" data-guide="${g.id}">Download the free guide</button>
-      </article>`
-    )
+  // Guides: an Instagram-style swipe carousel. Each slide links to the
+  // neighborhood page on the website and opens the gated guide download.
+  const guideSlides = guides
+    .map((g) => {
+      const learn = safeUrl(g.learnUrl) || safeUrl(cfg.websiteUrl);
+      const img = imgUrl(g.image);
+      return `<article class="slide" aria-roledescription="slide" aria-label="${esc(g.area)}">
+        <div class="slide-media${img ? "" : " plain"}">
+          ${img ? `<img src="${esc(img)}" alt="${esc(g.area)}" loading="lazy">` : ""}
+          <span class="slide-area">${esc(g.area)}</span>
+        </div>
+        <div class="slide-body">
+          <h3>${esc(g.title)}</h3>
+          ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
+          <button type="button" class="solid slim" data-guide="${g.id}">Download the free guide</button>
+          ${learn ? `<a class="text-link" href="${esc(learn)}" target="_blank" rel="noopener">Learn about the neighborhood &rarr;</a>` : ""}
+        </div>
+      </article>`;
+    })
     .join("");
+  const dots = guides.length > 1 ? guides.map((g, i) => `<button type="button" class="dot" aria-label="Show ${esc(g.area)}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("") : "";
 
   const listingCards = featured
     .map((l) => {
@@ -170,10 +178,28 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .about div { padding:22px; text-align:center; }
   .about h2 { margin:0 0 8px; }
   .about p { color:var(--muted); margin:0 0 12px; font-size:.95rem; }
-  .text-link, .row-links a, .maplink { color:var(--ink); font-weight:600; font-size:.9rem; text-decoration:none; border-bottom:1px solid var(--accent); padding-bottom:1px; }
-  .map { margin:4px 0 10px; border:1px solid var(--line); border-radius:4px; overflow:hidden; }
-  .map iframe { width:100%; height:200px; border:0; display:block; filter:grayscale(.35) contrast(1.05); }
-  .maplink { display:inline-block; margin:0 0 18px; }
+  .text-link, .row-links a { color:var(--ink); font-weight:600; font-size:.9rem; text-decoration:none; border-bottom:1px solid var(--accent); padding-bottom:1px; }
+  .carousel { position:relative; margin:18px -22px 0; }
+  .track { display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 22px 8px; scroll-padding:0 22px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .track::-webkit-scrollbar { display:none; }
+  .slide { flex:0 0 84%; scroll-snap-align:center; background:var(--paper); border:1px solid var(--line); border-radius:6px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 2px 10px rgba(0,20,50,.06); }
+  .slide-media { position:relative; aspect-ratio:4/5; background:var(--ink); }
+  .slide-media img { width:100%; height:100%; object-fit:cover; display:block; }
+  .slide-media::after { content:""; position:absolute; inset:0; background:linear-gradient(to top, rgba(0,12,30,.65), rgba(0,12,30,0) 55%); }
+  .slide-media.plain { aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), var(--ink); }
+  .slide-media.plain::before { content:""; position:absolute; inset:14px; border:1px solid var(--accent); opacity:.6; }
+  .slide-area { position:absolute; left:20px; right:20px; bottom:16px; z-index:1; color:#fff; font:600 1.9rem/1.1 var(--serif); letter-spacing:.01em; }
+  .slide-media.plain .slide-area { position:static; text-align:center; font-size:2.2rem; }
+  .slide-body { padding:20px 20px 22px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; flex:1; }
+  .slide-body h3 { font:600 1.35rem/1.25 var(--serif); margin:0; color:var(--ink); }
+  .slide-body p { color:var(--muted); margin:0; font-size:.93rem; }
+  .solid.slim { margin-top:auto; padding:14px; }
+  .arrow { display:none; position:absolute; top:38%; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.92); color:var(--ink); font-size:1.6rem; line-height:1; padding:0; }
+  .arrow.prev { left:6px; } .arrow.next { right:6px; }
+  @media (hover:hover) and (min-width:600px) { .arrow { display:block; } }
+  .dots { display:flex; justify-content:center; gap:8px; margin-top:12px; }
+  .dot { width:7px; height:7px; border-radius:50%; border:0; padding:0; background:var(--line); }
+  .dot[aria-current="true"] { background:var(--ink); width:20px; border-radius:4px; transition:width .2s; }
   .listing h3 a { color:inherit; text-decoration:none; }
   .row-links { display:flex; gap:18px; margin-top:10px !important; }
   footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:56px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
@@ -230,10 +256,14 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     </div>
   </section>` : ""}
 
-  ${S.guides ? `<section aria-labelledby="guides">
+  ${S.guides && guides.length ? `<section aria-labelledby="guides">
     <h2 id="guides">Local Guides</h2>
-    <p class="section-sub">Living south of Denver: free guides to each community</p>
-    ${guideCards}
+    <p class="section-sub">Living south of Denver: swipe through free guides to each community</p>
+    <div class="carousel">
+      <div class="track" id="track" aria-roledescription="carousel" aria-label="Local guides">${guideSlides}</div>
+      ${dots ? `<button type="button" class="arrow prev" aria-label="Previous guide" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next guide" data-dir="1">&#8250;</button>` : ""}
+    </div>
+    ${dots ? `<div class="dots">${dots}</div>` : ""}
   </section>` : ""}
 
   ${S.listings && listingCards ? `<section aria-labelledby="listings"><h2 id="listings">Featured Homes</h2>${listingCards}</section>` : ""}
@@ -284,6 +314,15 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
 <script>
   const GUIDES = ${JSON.stringify(guideMeta).replace(/</g, "\\u003c")};
+  const track = document.getElementById("track");
+  if (track) {
+    const slides = [...track.children], dotEls = [...document.querySelectorAll(".dot")];
+    const go = (i) => slides[Math.max(0, Math.min(slides.length - 1, i))].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
+    const current = () => slides.reduce((best, sl, i) => Math.abs(sl.offsetLeft + sl.offsetWidth / 2 - track.scrollLeft - track.clientWidth / 2) < Math.abs(slides[best].offsetLeft + slides[best].offsetWidth / 2 - track.scrollLeft - track.clientWidth / 2) ? i : best, 0);
+    track.addEventListener("scroll", () => { const c = current(); dotEls.forEach((d, i) => d.setAttribute("aria-current", i === c ? "true" : "false")); }, { passive: true });
+    dotEls.forEach((d) => d.addEventListener("click", () => go(Number(d.dataset.slide))));
+    document.querySelectorAll(".arrow").forEach((a) => a.addEventListener("click", () => go(current() + Number(a.dataset.dir))));
+  }
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
   const q = form.elements.question, otherWrap = document.getElementById("other-wrap");
   q.addEventListener("change", () => { otherWrap.hidden = q.value !== "Something else"; });

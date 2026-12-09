@@ -6,6 +6,7 @@
 export const SITE_KEY = "site:v1";
 const MAX_LINKS = 20;
 const MAX_GALLERY = 12;
+const MAX_GUIDES = 10;
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024;
 const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -87,6 +88,15 @@ export function defaultSite(cfg) {
     ],
     gallery: [],
     galleryTitle: "The Collection",
+    guides: (cfg.guides || []).map((g) => ({
+      area: g.area || "",
+      title: g.title || "",
+      blurb: g.blurb || "",
+      keywords: g.keywords || g.area || "",
+      image: g.image || "",
+      learnUrl: g.learnUrl || "",
+      url: g.url || "",
+    })),
     sections: { about: true, gallery: true, guides: true, listings: true, question: true },
   };
 }
@@ -161,6 +171,18 @@ export function sanitizeSite(input, defaults) {
       .map((g) => ({ img: safeImg(g?.img), caption: clip(g?.caption, 100), url: safeHttps(g?.url) }))
       .filter((g) => g.img),
     galleryTitle: clip(i.galleryTitle ?? d.galleryTitle, 60),
+    guides: (Array.isArray(i.guides) ? i.guides : d.guides)
+      .slice(0, MAX_GUIDES)
+      .map((g) => ({
+        area: clip(g?.area, 60),
+        title: clip(g?.title, 100),
+        blurb: clip(g?.blurb, 300),
+        keywords: clip(g?.keywords, 200).toLowerCase(),
+        image: safeImg(g?.image),
+        learnUrl: safeHttps(g?.learnUrl),
+        url: safeHttps(g?.url), // the PDF: only revealed after registration
+      }))
+      .filter((g) => g.area && g.title),
     sections: Object.fromEntries(Object.keys(d.sections).map((k) => [k, k in sections ? !!sections[k] : d.sections[k]])),
   };
 }
@@ -185,7 +207,7 @@ export async function loadSite(kv, cfg) {
 }
 
 const mediaIds = (site) =>
-  [site.images.headshot, site.images.about, site.images.logo, ...site.gallery.map((g) => g.img)]
+  [site.images.headshot, site.images.about, site.images.logo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image)]
     .map((u) => /^\/media\/([a-f0-9-]{36})$/.exec(u || "")?.[1])
     .filter(Boolean);
 
@@ -401,6 +423,13 @@ function renderAdmin(cfg) {
   </section>
 
   <section class="card">
+    <h2>Local Guides</h2>
+    <p class="hint">Each guide is one slide in the carousel. "Comment words" are what people comment or DM to get it (e.g. castle rock). The PDF link is only revealed after someone registers.</p>
+    <div class="gal" id="guides"></div>
+    <p style="margin-top:14px"><button type="button" id="addGuide">+ Add a guide</button></p>
+  </section>
+
+  <section class="card">
     <h2>Colors</h2>
     <div class="themes" id="themes"></div>
     <div class="colors">
@@ -533,12 +562,32 @@ function renderAdmin(cfg) {
         ])]));
     });
 
+    const gd = $("#guides"); gd.innerHTML = "";
+    site.guides.forEach((g, i) => {
+      const box = el("div", { className: "box", textContent: "Tap to add a cover photo" }); paint(box, g.image);
+      const fr = el("div", { className: "frame" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
+      fr.onclick = () => choose(fr, false, (u) => { g.image = u; });
+      const f = (k, lbl, ph) => { const x = el(k === "blurb" ? "textarea" : "input", { value: g[k] || "", placeholder: ph || "" }); if (k !== "blurb") x.type = "text"; x.oninput = () => { g[k] = x.value; mark(); }; return [el("label", { textContent: lbl }), x]; };
+      const move = (d) => { const j = i + d; if (j < 0 || j >= site.guides.length) return; [site.guides[i], site.guides[j]] = [site.guides[j], site.guides[i]]; mark(); render(); };
+      gd.append(el("div", { className: "row" }, [fr,
+        ...f("area", "Area", "Castle Rock"), ...f("title", "Guide title", "Castle Rock Living Guide"), ...f("blurb", "Short description"),
+        ...f("keywords", "Comment words (comma separated)", "castle rock"), ...f("learnUrl", "Learn about the neighborhood link", "https://thelanacollection.com/..."),
+        ...f("url", "Guide PDF link", "https://"),
+        el("div", { className: "tools" }, [
+          el("button", { type: "button", className: "small", textContent: "←", onclick: () => move(-1) }),
+          el("button", { type: "button", className: "small", textContent: "→", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: "Remove photo", onclick: () => { g.image = ""; mark(); render(); } }),
+          el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { if (confirm("Delete this guide?")) { site.guides.splice(i, 1); mark(); render(); } } }),
+        ])]));
+    });
+
     const th = $("#themes"); th.innerHTML = "";
     THEMES.forEach((t) => th.append(el("button", { type: "button", className: "theme", onclick: () => { site.colors = { primary: t.primary, accent: t.accent, background: t.background }; mark(); render(); } },
       [el("span", { className: "sw", style: "background:" + t.primary }), el("span", { className: "sw", style: "background:" + t.accent }), t.name])));
     ["primary", "accent", "background"].forEach((k) => { const c = $("#c-" + k); c.value = site.colors[k]; c.oninput = () => { site.colors[k] = c.value; mark(); }; });
   }
 
+  $("#addGuide").onclick = () => { if (site.guides.length >= 10) return alert("Up to 10 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "" }); mark(); render(); };
   $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
   $("#addPhoto").onclick = () => {
     if (site.gallery.length >= 12) return alert("The gallery holds up to 12 photos.");

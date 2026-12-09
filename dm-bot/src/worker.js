@@ -109,9 +109,10 @@ export async function processEvent(ev, env, deps) {
   if (kv && (await kv.get(`pause:${ev.user_id}`))) return { skipped: "human_takeover" };
 
   // Guide keyword: send the gated registration link right away, no AI needed.
-  const gi = guideForText(cfg.guides, ev.text);
+  const guides = kv ? (await loadSite(kv, cfg)).guides : cfg.guides;
+  const gi = guideForText(guides, ev.text);
   if (gi >= 0 && cfg.publicUrl) {
-    const g = cfg.guides[gi];
+    const g = guides[gi];
     const link = `${cfg.publicUrl}/?guide=${gi}`;
     const text = `Here's your free ${g.title}! 🏡 Grab it here: ${link}${cfg.websiteUrl ? ` More homes and local info at ${cfg.websiteUrl}` : ""}`;
     const sent = [];
@@ -219,7 +220,8 @@ export default {
     // Registration form on the link-in-bio page.
     if (request.method === "POST" && url.pathname === "/lead") {
       const cfg = config(env);
-      const { lead, error } = parseLead(await request.json().catch(() => null), cfg.guides);
+      const { guides } = await loadSite(env.BOT_KV, cfg);
+      const { lead, error } = parseLead(await request.json().catch(() => null), guides);
       if (!lead) return Response.json({ error }, { status: 400 });
       ctx.waitUntil(
         (async () => {
