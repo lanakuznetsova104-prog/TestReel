@@ -13,6 +13,7 @@ export function config(env) {
     agentName: env.AGENT_NAME || "the agent",
     brokerage: env.BROKERAGE || "",
     bookingUrl: env.BOOKING_URL || "",
+    reviewsUrl: env.REVIEWS_URL || "",
     websiteUrl: env.WEBSITE_URL || "https://thelanacollection.com",
     brandName: env.BRAND_NAME || "The Lana Collection",
     firstName: env.FIRST_NAME || "Lana",

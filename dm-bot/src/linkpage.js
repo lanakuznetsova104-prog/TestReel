@@ -258,6 +258,16 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .video iframe { width:100%; aspect-ratio:16/9; border:0; display:block; background:#000; }
   .video.tall iframe { aspect-ratio:9/16; max-height:80vh; }
   .video figcaption { padding:12px 16px; font:600 1.1rem/1.3 var(--serif); color:var(--ink); text-align:center; }
+  .reviews { display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; margin:18px -22px 16px; padding:4px 22px 10px; scroll-padding:0 22px; scrollbar-width:none; }
+  .reviews::-webkit-scrollbar { display:none; }
+  .review { flex:0 0 84%; scroll-snap-align:center; display:flex; flex-direction:column; justify-content:center; margin:0; background:var(--paper); border:1px solid var(--line); border-top:2px solid var(--accent); border-radius:4px; padding:22px 22px 18px; text-align:center; }
+  .stars { color:var(--accent); font-size:1.15rem; letter-spacing:.18em; margin-bottom:10px; }
+  .stars .off { color:var(--line); }
+  .review blockquote { margin:0; font:italic 400 1.18rem/1.45 var(--serif); color:var(--ink); }
+  .review blockquote::before { content:"\\201C"; } .review blockquote::after { content:"\\201D"; }
+  .review figcaption { margin-top:12px; font:600 .78rem/1.4 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
+  .review figcaption span { display:block; font-weight:400; letter-spacing:.06em; text-transform:none; color:var(--muted); margin-top:2px; }
+  .swipe-hint { text-align:center; color:var(--muted); font-size:.8rem; letter-spacing:.08em; margin:0 0 14px; }
   .lockup { text-align:center; margin:56px 0 0; padding-top:30px; border-top:1px solid var(--line); }
   .lockup img { width:min(260px, 70%); height:auto; }
   footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:36px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
@@ -329,6 +339,17 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <div class="center"><button type="button" class="ghost" data-guide="">Ask a question</button></div>
   </section>` : ""}
 
+  ${S.reviews && (site.reviews || []).length ? `<section aria-labelledby="reviews">
+    <h2 id="reviews">${esc(site.reviewsTitle || "See What Others Are Saying")}</h2>
+    <div class="reviews">${site.reviews.map((r) => `<figure class="review">
+      <div class="stars" role="img" aria-label="${Number(r.stars) || 5} out of 5 stars">${"\u2605".repeat(Number(r.stars) || 5)}<span class="off">${"\u2605".repeat(5 - (Number(r.stars) || 5))}</span></div>
+      <blockquote>${esc(r.quote)}</blockquote>
+      ${r.name ? `<figcaption>${esc(r.name)}<span>Google review</span></figcaption>` : ""}
+    </figure>`).join("")}</div>
+    ${site.reviews.length > 1 ? `<p class="swipe-hint">Swipe for more &rarr;</p>` : ""}
+    ${safeUrl(site.reviewsUrl) ? `<div class="center"><a class="text-link" href="${esc(safeUrl(site.reviewsUrl))}" target="_blank" rel="noopener">Read all reviews on Google &rarr;</a></div>` : ""}
+  </section>` : ""}
+
   ${imgUrl(site.images.brokerLogo) ? `<div class="lockup"><a href="${esc(safeUrl(cfg.websiteUrl) || "#")}" target="_blank" rel="noopener"><img src="${esc(imgUrl(site.images.brokerLogo))}" alt="${esc([site.brand, site.brokerage].filter(Boolean).join(" · "))}" loading="lazy"></a></div>` : ""}
   <footer>
     ${esc(site.name)}${site.brand ? ` · ${esc(site.brand)}` : ""}${site.brokerage ? `<br>${esc(site.brokerage)}` : ""}${site.license ? `<br>License ${esc(site.license)}` : ""}<br>Equal Housing Opportunity
@@ -343,6 +364,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       <h2 id="reg-title">Get the guide</h2>
       <p class="section-sub">Tell me a little about you and the guide is yours.</p>
       <input type="hidden" name="guide">
+      <input type="hidden" name="via">
       <div class="row">
         <div class="field"><label class="lbl" for="f-name">Name</label><input type="text" id="f-name" name="name" required maxlength="80" autocomplete="name"></div>
         <div class="field"><label class="lbl" for="f-phone">Phone</label><input type="tel" id="f-phone" name="phone" required maxlength="30" autocomplete="tel"></div>
@@ -406,6 +428,19 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     dlg.showModal();
   };
   document.querySelectorAll("[data-guide]").forEach((b) => b.addEventListener("click", () => openReg(b.dataset.guide)));
+  // Where the visitor came from (for the Follow Up Boss tag): ?src=facebook wins, else the in-app browser / referrer.
+  form.elements.via.value = (() => {
+    const p = (new URLSearchParams(location.search).get("src") || "").toLowerCase();
+    if (p) return p;
+    const ua = navigator.userAgent, ref = document.referrer;
+    if (/Instagram/i.test(ua) || /instagram\.com/i.test(ref)) return "instagram";
+    if (/FBAN|FBAV|FB_IAB/i.test(ua) || /facebook\.com/i.test(ref)) return "facebook";
+    if (/musical_ly|TikTok|BytedanceWebview/i.test(ua) || /tiktok\.com/i.test(ref)) return "tiktok";
+    if (/linkedin/i.test(ua + ref)) return "linkedin";
+    if (/youtube\.com|youtu\.be/i.test(ref)) return "youtube";
+    if (/pinterest/i.test(ua + ref)) return "pinterest";
+    return "";
+  })();
   const pre = new URLSearchParams(location.search).get("guide");
   if (pre !== null && GUIDES.some((x) => String(x.id) === pre)) openReg(pre);
   document.querySelector("[data-close]").addEventListener("click", () => dlg.close());
@@ -462,6 +497,10 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 }
 
 // Validates a registration. Returns { lead } or { error }.
+// Channels the link page can be opened from (Follow Up Boss tag "Via X").
+export const VIA = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", pinterest: "Pinterest", email: "Email", qr: "QR Code", website: "Website", text: "Text" };
+export const LEAD_SOURCE = "Link in Bio";
+
 export function parseLead(data, guides = DEFAULT_GUIDES) {
   if (!data || typeof data !== "object") return { error: "invalid" };
   if (data.company) return { error: "invalid" }; // honeypot filled = bot
@@ -476,6 +515,7 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
     lender: clip(data.lender, 60),
     question: clip(data.question, 120),
     question_other: clip(data.question_other, 500),
+    via: VIA[String(data.via || "").toLowerCase()] || "",
     guide: null,
   };
   if (!lead.name) return { error: "name required" };
@@ -505,6 +545,7 @@ export function leadSummary(lead) {
     ...(lead.lender ? [`Financing: ${lead.lender}`] : []),
     `Question: ${lead.question}${lead.question === "Something else" && lead.question_other ? ` (${lead.question_other})` : ""}`,
     `Guide: ${lead.guide ? lead.guide.title : "(none, general question)"}`,
+    ...(lead.via ? [`Came from: ${lead.via}`] : []),
   ].join("\n");
 }
 
@@ -515,8 +556,11 @@ export function buildFubLeadEvent(lead) {
   if (lead.budget) tags.push(`Budget: ${lead.budget}`);
   if (lead.lender === "I'd like a lender recommendation" || lead.lender === "Not sure yet") tags.push("Needs Lender");
   if (/new construction|custom home/i.test(lead.role) || lead.guide?.category === "newbuild") tags.push("New Construction");
+  // Same Buyer / Seller / Buyer/Seller tags your existing FUB nurture automations use.
+  tags.push(lead.role === "Selling" ? "Seller" : lead.role === "Buying & selling" ? "Buyer/Seller" : lead.role === "Just curious" ? "Just Curious" : "Buyer");
+  if (lead.via) tags.push(`Via ${lead.via}`);
   return {
-    source: "Instagram Link in Bio",
+    source: LEAD_SOURCE,
     system: "Listing DM Bot",
     type: lead.role === "Selling" ? "Seller Inquiry" : "Registration",
     message: lead.question === "Something else" && lead.question_other ? lead.question_other : lead.question,

@@ -252,7 +252,8 @@ test("registration -> FUB + email, returns guide download link", async () => {
   assert.equal(ok.status, 200);
   assert.equal((await ok.json()).download_url, "https://files.example/castle-rock.pdf");
   const fub = JSON.parse(calls.find((c) => c.url.startsWith("https://api.followupboss.com/")).body);
-  assert.equal(fub.source, "Instagram Link in Bio");
+  assert.equal(fub.source, "Link in Bio");
+  assert.ok(fub.person.tags.includes("Buyer"));
   assert.equal(fub.type, "Registration");
   assert.equal(fub.message, "How much home can I afford?");
   assert.ok(fub.person.tags.includes("Guide: Castle Rock"));
@@ -424,4 +425,39 @@ test("guides edited in the editor drive the carousel, the comment trigger and th
 
   const r = await runWorker(new Request("https://bot/lead", { method: "POST", body: JSON.stringify({ ...REG, guide: "0" }) }), env);
   assert.equal((await r.json()).download_url, "https://files.example/parker.pdf");
+});
+
+test("reviews: default real reviews with stars, editable, unsafe input dropped", async () => {
+  const { renderLinkPage } = await import("../src/linkpage.js");
+  const { defaultSite, sanitizeSite } = await import("../src/site.js");
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", reviewsUrl: "https://g.page/r/abc" };
+  let html = renderLinkPage(cfg, [], defaultSite(cfg));
+  assert.match(html, /See What Others Are Saying/);
+  assert.match(html, /aria-label="5 out of 5 stars">★★★★★/);
+  assert.match(html, /Ralph C\./);
+  assert.match(html, /Read all reviews on Google/);
+  const site = sanitizeSite({ reviews: [{ quote: "<b>Great</b>", name: "Ann B.", stars: 9 }, { quote: "" }], reviewsUrl: "javascript:alert(1)" }, defaultSite(cfg));
+  assert.equal(site.reviews.length, 1);
+  assert.equal(site.reviews[0].stars, 5);
+  assert.equal(site.reviewsUrl, "");
+  html = renderLinkPage(cfg, [], site);
+  assert.match(html, /&lt;b&gt;Great&lt;\/b&gt;/);
+  assert.doesNotMatch(html, /Ralph C\./);
+  assert.doesNotMatch(html, /Read all reviews on Google/);
+  html = renderLinkPage(cfg, [], sanitizeSite({ sections: { reviews: false } }, defaultSite(cfg)));
+  assert.doesNotMatch(html, /id="reviews"/);
+});
+
+test("lead source: Link in Bio + channel tag, Seller tag for sellers, unknown channel ignored", async () => {
+  const { parseLead, buildFubLeadEvent } = await import("../src/linkpage.js");
+  const base = { name: "Sam Seller", email: "s@example.com", phone: "303-555-0100", role: "Selling", timeframe: "0–3 months", question: "What is my home worth?" };
+  const { QUESTIONS } = await import("../src/linkpage.js");
+  base.question = QUESTIONS[0];
+  let ev = buildFubLeadEvent(parseLead({ ...base, via: "Facebook" }).lead);
+  assert.equal(ev.source, "Link in Bio");
+  assert.ok(ev.person.tags.includes("Seller"));
+  assert.ok(ev.person.tags.includes("Via Facebook"));
+  assert.match(ev.description, /Came from: Facebook/);
+  ev = buildFubLeadEvent(parseLead({ ...base, via: "<script>" }).lead);
+  assert.ok(!ev.person.tags.some((t) => t.startsWith("Via ")));
 });

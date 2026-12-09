@@ -84,6 +84,7 @@ Open `PUBLIC_URL/admin` on your phone or computer and sign in with `ADMIN_PASSWO
 - **Link buttons**: add, rename, reorder (↑ ↓), delete; "Highlight" makes a button navy.
 - **Luxury home gallery**: up to 12 photos with a caption and optional link.
 - **Videos**: paste YouTube (incl. Shorts) or Vimeo links and they play on the page; Instagram/TikTok links show as a button.
+- **Reviews** ("See What Others Are Saying"): gold-star review cards near the bottom, swipeable. Pre-filled with excerpts of real Google reviews; paste full text, add new ones, reorder or delete. Word for word only, never invented.
 - **Brand + brokerage logo**: The Lana Collection | LIV Sotheby's lockup shown above the footer.
 - **Local guides (carousel)**: one slide per area: cover photo, title, description, comment words (e.g. "castle rock"), "Learn about the neighborhood" link to your website, and the PDF link (revealed only after someone registers). Each guide is set to show in either the Local Guides or the New Construction & Custom Homes carousel. Comment words you save here are what the DM bot listens for.
 - **Colors**: presets (Navy & Champagne is the default) or your own.
@@ -91,6 +92,19 @@ Open `PUBLIC_URL/admin` on your phone or computer and sign in with `ADMIN_PASSWO
 
 Tap **Save & publish**. The live page updates within a minute. Replaced photos are deleted automatically.
 After 10 wrong passwords the editor locks for 15 minutes.
+
+## Follow Up Boss: lead source and follow-up
+
+Every link-page registration arrives in FUB with **Lead Source = "Link in Bio"** and these tags:
+`Link in Bio`, `Buyer` / `Seller` / `Buyer/Seller` / `Just Curious`, the exact role, `Timeframe: …`, `Guide: <area>`,
+`Budget: …`, `Needs Lender`, `New Construction`, and `Via Instagram` / `Via Facebook` / `Via TikTok`… (where they came from).
+Use `?src=facebook` (or tiktok, youtube, linkedin, email, qr, text) on the link where you post it if you want the channel exact.
+
+DM-bot leads arrive as source "Instagram DM" / "Facebook Messenger" with tag `Social DM Bot`.
+
+To start follow-up automatically, in FUB go to **Admin → Lead Flow → Add source "Link in Bio"** and pick the action plan
+(suggested: `*KTS New Buyer Lead - general` for buyers). Sellers can be routed with an automation on tag `Seller` →
+`*KTS New Seller Lead`; `Needs Lender` → `Lender / New Buyer Inquiry`.
 
 ## Changing things
 - Guides: edit them in `/admin`. `GUIDES` in `wrangler.toml` is only the starting set.

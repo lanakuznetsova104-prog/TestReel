@@ -8,10 +8,25 @@ const MAX_LINKS = 20;
 const MAX_GALLERY = 12;
 const MAX_GUIDES = 30;
 const MAX_VIDEOS = 8;
+const MAX_REVIEWS = 12;
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024;
 const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 // Social platforms shown as icons under the name. Order = display order.
+// Real Google reviews of Lana's Business Profile (excerpts, word for word,
+// trimmed to whole sentences from Google's review notifications). Edit or
+// replace with full text in /admin. Never add made-up reviews.
+export const DEFAULT_REVIEWS = [
+  { quote: "Lana and her team go out of their way to make me feel as if I am the only client they have ever had.", name: "Ralph C.", stars: 5 },
+  { quote: "Lana is an amazing real estate agent! She\u2019s knowledgeable, experienced, and always has your back.", name: "Tetyana K.", stars: 5 },
+  { quote: "Lana was very helpful when we were ready to buy a home.", name: "Michelle M.", stars: 5 },
+  { quote: "I want to shout out about Lana Kuznetsova! She\u2019s an outstanding realtor.", name: "Roger M.", stars: 5 },
+  { quote: "Lana is the best agent you can ever have.", name: "Renata D.", stars: 5 },
+  { quote: "Lana is a professional and outstanding realtor.", name: "Alexandr A.", stars: 5 },
+  { quote: "Lana and her team are the best!", name: "Jennifer S.", stars: 5 },
+  { quote: "I had great experience working with Lana.", name: "Inna S.", stars: 5 },
+];
+
 export const SOCIALS = [
   { key: "instagram", label: "Instagram" },
   { key: "facebook", label: "Facebook" },
@@ -92,6 +107,9 @@ export function defaultSite(cfg) {
     galleryTitle: "The Collection",
     videos: [],
     videosTitle: "Watch",
+    reviews: DEFAULT_REVIEWS.map((r) => ({ ...r })),
+    reviewsTitle: "See What Others Are Saying",
+    reviewsUrl: cfg.reviewsUrl || "",
     guides: (cfg.guides || []).map((g) => ({
       area: g.area || "",
       title: g.title || "",
@@ -102,7 +120,7 @@ export function defaultSite(cfg) {
       url: g.url || "",
       category: g.category === "newbuild" ? "newbuild" : "area",
     })),
-    sections: { about: true, gallery: true, videos: true, guides: true, newbuilds: true, listings: true, question: true },
+    sections: { about: true, gallery: true, videos: true, guides: true, newbuilds: true, listings: true, question: true, reviews: true },
   };
 }
 
@@ -182,6 +200,12 @@ export function sanitizeSite(input, defaults) {
       .map((v) => ({ url: safeHttps(v?.url), caption: clip(v?.caption, 100) }))
       .filter((v) => v.url),
     videosTitle: clip(i.videosTitle ?? d.videosTitle, 60),
+    reviews: (Array.isArray(i.reviews) ? i.reviews : d.reviews)
+      .slice(0, MAX_REVIEWS)
+      .map((r) => ({ quote: clip(r?.quote, 600), name: clip(r?.name, 60), stars: Math.min(5, Math.max(1, Math.round(Number(r?.stars) || 5))) }))
+      .filter((r) => r.quote),
+    reviewsTitle: clip(i.reviewsTitle ?? d.reviewsTitle, 60),
+    reviewsUrl: safeHttps(i.reviewsUrl ?? d.reviewsUrl),
     guides: (Array.isArray(i.guides) ? i.guides : d.guides)
       .slice(0, MAX_GUIDES)
       .map((g) => ({
@@ -444,6 +468,15 @@ function renderAdmin(cfg) {
   </section>
 
   <section class="card">
+    <h2>Reviews</h2>
+    <p class="hint">Shown near the bottom of your page with gold stars. Copy your best Google reviews here, word for word. Use first name and last initial.</p>
+    <label for="reviewsTitle">Section title</label><input type="text" id="reviewsTitle" data-f="reviewsTitle" maxlength="60">
+    <label for="reviewsUrl">"Read all reviews on Google" link</label><input type="text" id="reviewsUrl" data-f="reviewsUrl" maxlength="500" placeholder="https://g.page/...">
+    <div id="reviews" style="margin-top:14px"></div>
+    <button type="button" id="addReview">+ Add a review</button>
+  </section>
+
+  <section class="card">
     <h2>Local Guides</h2>
     <p class="hint">Each guide is one slide. Choose which carousel it shows in: Local guides or New construction. "Comment words" are what people comment or DM to get it (e.g. castle rock). The PDF link is only revealed after someone registers.</p>
     <div class="gal" id="guides"></div>
@@ -470,6 +503,7 @@ function renderAdmin(cfg) {
     <label class="check"><input type="checkbox" data-s="newbuilds"> New construction &amp; custom homes</label>
     <label class="check"><input type="checkbox" data-s="listings"> Featured listings (from your sheet)</label>
     <label class="check"><input type="checkbox" data-s="question"> "Have a question?" button</label>
+    <label class="check"><input type="checkbox" data-s="reviews"> Reviews</label>
   </section>
 </main>
 
@@ -597,6 +631,21 @@ function renderAdmin(cfg) {
         ])]));
     });
 
+    const rv = $("#reviews"); rv.innerHTML = "";
+    site.reviews.forEach((r, i) => {
+      const q = el("textarea", { value: r.quote || "", placeholder: "What they wrote" }); q.oninput = () => { r.quote = q.value; mark(); };
+      const n = el("input", { type: "text", value: r.name || "", placeholder: "e.g. Ralph C." }); n.oninput = () => { r.name = n.value; mark(); };
+      const st = el("select", {}, [5, 4, 3, 2, 1].map((k) => el("option", { value: String(k), textContent: "\u2605".repeat(k) })));
+      st.value = String(r.stars || 5); st.onchange = () => { r.stars = Number(st.value); mark(); };
+      const move = (d) => { const j = i + d; if (j < 0 || j >= site.reviews.length) return; [site.reviews[i], site.reviews[j]] = [site.reviews[j], site.reviews[i]]; mark(); render(); };
+      rv.append(el("div", { className: "row" }, [el("label", { textContent: "Review" }), q, el("label", { textContent: "Name" }), n, el("label", { textContent: "Stars" }), st,
+        el("div", { className: "tools" }, [
+          el("button", { type: "button", className: "small", textContent: "\u2191", onclick: () => move(-1) }),
+          el("button", { type: "button", className: "small", textContent: "\u2193", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { site.reviews.splice(i, 1); mark(); render(); } }),
+        ])]));
+    });
+
     const gd = $("#guides"); gd.innerHTML = "";
     site.guides.forEach((g, i) => {
       const box = el("div", { className: "box", textContent: "Tap to add a cover photo" }); paint(box, g.image);
@@ -625,6 +674,7 @@ function renderAdmin(cfg) {
   }
 
   $("#addVideo").onclick = () => { if (site.videos.length >= 8) return alert("Up to 8 videos."); site.videos.push({ url: "", caption: "" }); mark(); render(); };
+  $("#addReview").onclick = () => { if (site.reviews.length >= 12) return alert("Up to 12 reviews."); site.reviews.push({ quote: "", name: "", stars: 5 }); mark(); render(); };
   $("#addGuide").onclick = () => { if (site.guides.length >= 30) return alert("Up to 30 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "", category: "area" }); mark(); render(); };
   $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
   $("#addPhoto").onclick = () => {

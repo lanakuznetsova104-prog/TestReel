@@ -27,6 +27,8 @@ LIFE_URL = ""
 LIFE_LABEL = "Lana Life"
 LIFE_SUB = "Lana Life Design"
 BOOKING_URL = "https://calendly.com/thelanacollection/real-estate-strategy-session"
+# Your Google Business Profile (the "Read all reviews on Google" link).
+REVIEWS_URL = "https://g.page/r/CfPc6lTfnv0BEAE"
 HOME_VALUE_URL = ""
 PHOTO_URL = "/img/avatar.jpg"
 LOGO_URL = "/img/signature-white.png"
