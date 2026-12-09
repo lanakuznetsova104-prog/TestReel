@@ -244,7 +244,7 @@ test("link-in-bio page renders website, booking, active listings only, escapes H
   assert.match(html, /Equal Housing Opportunity/);
 });
 
-const REG = { name: "Ann Buyer", email: "ann@example.com", phone: "303-555-0199", role: "Buying", timeframe: "3–6 months", question: "How much home can I afford?", guide: "0" };
+const REG = { name: "Ann Buyer", email: "ann@example.com", phone: "303-555-0199", role: "Buying", timeframe: "3–6 months", budget: "$600K–$800K", lender: "I'd like a lender recommendation", question: "How much home can I afford?", guide: "0" };
 
 test("registration -> FUB + email, returns guide download link", async () => {
   const calls = installFetch(HOT);
@@ -258,6 +258,9 @@ test("registration -> FUB + email, returns guide download link", async () => {
   assert.ok(fub.person.tags.includes("Guide: Castle Rock"));
   assert.ok(fub.person.tags.includes("Timeframe: 3–6 months"));
   assert.equal(fub.person.phones[0].value, "303-555-0199");
+  assert.ok(fub.person.tags.includes("Budget: $600K–$800K"));
+  assert.ok(fub.person.tags.includes("Needs Lender"));
+  assert.match(fub.description, /Financing: I'd like a lender recommendation/);
   const mail = JSON.parse(calls.find((c) => c.url.startsWith("https://api.resend.com/")).body);
   assert.match(mail.subject, /Castle Rock guide/);
   assert.match(mail.text, /Timeframe: 3–6 months/);
@@ -271,6 +274,10 @@ test("registration validation", () => {
   assert.match(parseLead({ ...REG, role: "Hacker" }).error, /buyer/);
   assert.match(parseLead({ ...REG, timeframe: "" }).error, /timeframe/);
   assert.match(parseLead({ ...REG, question: "x" }).error, /question/);
+  assert.match(parseLead({ ...REG, budget: "" }).error, /budget/);                    // buyers must give budget
+  assert.match(parseLead({ ...REG, lender: "bogus" }).error, /financing/);
+  assert.ok(parseLead({ ...REG, role: "Just curious", budget: "", lender: "", timeframe: "Just researching for now" }).lead);
+  assert.ok(parseLead({ ...REG, role: "Buying new construction", lender: "I plan to use the builder's lender" }).lead);
 });
 
 test("guide keyword matching", () => {
@@ -281,7 +288,11 @@ test("guide keyword matching", () => {
   assert.equal(guideForText(g, "castlerocky"), -1);
   assert.equal(guideForText(g, "what is the market like in castle rock right now"), -1); // long question -> AI
   const all = DEFAULT_GUIDES;
-  assert.equal(all.length, 11);
+  assert.equal(all.filter((x) => x.category !== "newbuild").length, 11);
+  assert.equal(all[guideForText(all, "castle rock new build")].title, "Castle Rock New Construction Guide");
+  assert.equal(all[guideForText(all, "NEW BUILD")].title, "New Construction Buyer's Guide");
+  assert.equal(all[guideForText(all, "custom home")].title, "Custom Home Building Guide");
+  assert.equal(all[guideForText(all, "Castle Rock")].title, "Castle Rock Living Guide");
   assert.equal(all[guideForText(all, "Highlands Ranch")].area, "Highlands Ranch");
   assert.equal(all[guideForText(all, "inglewood pls")].area, "Englewood");
   assert.equal(all[guideForText(all, "AURORA")].area, "Aurora");
@@ -309,6 +320,12 @@ test("link page has blog, Lana Life, guides; ?guide opens form", async () => {
   assert.match(html, /Castle Rock Living Guide/);
   assert.match(html, /class="track"/);                              // swipe carousel
   assert.match(html, /Learn about the neighborhood/);
+  assert.match(html, /Buying new construction/);
+  assert.match(html, /I plan to use the builder&#39;s lender/);
+  assert.match(html, /Just researching for now/);
+  const def = await (await runWorker(new Request("https://bot/"), { ...ENV, GUIDES: "" })).text();
+  assert.match(def, /New Construction &amp; Custom Homes/);           // default guides include new builds
+  assert.match(def, /Castle Rock New Construction Guide/);
   assert.doesNotMatch(html, /output=embed/);                          // no map embeds
   assert.match(html, /src="\/img\/signature-white\.png"/);      // white signature on navy header
   assert.match(html, /The Lana Collection/);
@@ -361,6 +378,7 @@ test("editor: upload photo, save links/socials/gallery, page shows them, unsafe 
   site.gallery = [{ img: url, caption: "Castle Pines <b>Estate</b>", url: "" }, { img: "javascript:x", caption: "nope" }];
   site.colors.primary = "red;}</style><script>";
   site.sections.guides = false;
+  site.videos = [{ url: "https://youtube.com/shorts/abcdefghijk", caption: "Castle Pines tour" }, { url: "https://www.instagram.com/reel/xyz", caption: "Reel" }, { url: "javascript:x" }];
   const saved = await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
   assert.equal(saved.status, 200);
 
@@ -371,6 +389,9 @@ test("editor: upload photo, save links/socials/gallery, page shows them, unsafe 
   assert.doesNotMatch(html, /javascript:/);
   assert.match(html, /Search Homes/);
   assert.match(html, /Castle Pines &lt;b&gt;Estate&lt;\/b&gt;/);              // caption escaped
+  assert.match(html, /youtube-nocookie\.com\/embed\/abcdefghijk/);     // YouTube Short embedded
+  assert.match(html, /class="video tall"/);
+  assert.match(html, /href="https:\/\/www\.instagram\.com\/reel\/xyz"/); // other links become a button
   assert.match(html, /--ink:#002349/);                                         // bad color ignored
   assert.doesNotMatch(html, /id="guides"/);                                   // guides section hidden
   assert.doesNotMatch(html, /The Homeowner Blog/);                             // her link list replaced defaults

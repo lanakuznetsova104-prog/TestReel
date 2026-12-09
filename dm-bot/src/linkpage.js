@@ -9,14 +9,30 @@ const esc = (s) =>
 const safeUrl = (u) => (/^https:\/\//i.test(String(u || "").trim()) ? String(u).trim() : "");
 // Images may also be served from this worker (/img/...).
 const imgUrl = (u) => (/^\/[a-z0-9/_.-]+$/i.test(String(u || "")) ? u : safeUrl(u));
+// YouTube / Vimeo links become privacy-friendly embeds; anything else is a link card.
+export function videoEmbed(url) {
+  const u = String(url || "");
+  let m = u.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if (m) return { src: `https://www.youtube-nocookie.com/embed/${m[1]}?rel=0`, tall: /\/shorts\//.test(u) };
+  m = u.match(/^https:\/\/(?:www\.)?vimeo\.com\/(\d{4,12})/);
+  if (m) return { src: `https://player.vimeo.com/video/${m[1]}?dnt=1`, tall: false };
+  return null;
+}
 export const mapLink = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-export const ROLES = ["Buying", "Selling", "Buying & selling", "Just curious"];
-export const TIMEFRAMES = ["Within 3 months", "3–6 months", "6–12 months", "12+ months", "Not sure yet"];
+export const ROLES = ["Buying", "Buying new construction", "Building a custom home", "Selling", "Buying & selling", "Just curious"];
+export const TIMEFRAMES = ["0–3 months", "3–6 months", "6–12 months", "12+ months", "Just researching for now"];
+export const BUDGETS = ["Under $400K", "$400K–$600K", "$600K–$800K", "$800K–$1M", "$1M–$1.5M", "$1.5M+", "Not sure yet"];
+export const LENDER = ["I have a lender", "I'd like a lender recommendation", "I plan to use the builder's lender", "Paying cash", "Not sure yet"];
+const BUYING = (role) => /buy|build/i.test(role || "");
 export const QUESTIONS = [
   "What are today's interest rates?",
   "How much home can I afford?",
   "How do I buy a house, step by step?",
+  "Which new-build communities fit my budget?",
+  "What builder incentives are available right now?",
+  "Do I need my own agent when buying from a builder?",
+  "How does building a custom home work?",
   "What is my home worth?",
   "When is the best time to sell?",
   "Which neighborhood is right for me?",
@@ -37,6 +53,14 @@ export const DEFAULT_GUIDES = [
   {"area": "Denver", "keywords": "denver", "title": "Denver Living Guide", "blurb": "City neighborhoods, lifestyle, commute and a market snapshot.", "url": ""},
   {"area": "Centennial", "keywords": "centennial", "title": "Centennial Living Guide", "blurb": "Neighborhoods, parks, commute and a market snapshot.", "url": ""},
   {"area": "Aurora", "keywords": "aurora", "title": "Aurora Living Guide", "blurb": "Neighborhoods, Southlands, reservoirs and a market snapshot.", "url": ""},
+  {"area": "New Construction", "keywords": "new build, new builds, new construction, new home, new homes", "title": "New Construction Buyer's Guide", "blurb": "How buying from a builder works, incentives, upgrades and why to bring your own agent to your first visit.", "url": "", "category": "newbuild"},
+  {"area": "Castle Rock New Builds", "keywords": "castle rock new build, castle rock new construction, new build castle rock, new construction castle rock", "title": "Castle Rock New Construction Guide", "blurb": "Communities like Crystal Valley Ranch, Montaine and Terrain: builders, price ranges and amenities.", "url": "", "category": "newbuild"},
+  {"area": "Castle Pines New Builds", "keywords": "castle pines new build, castle pines new construction, new build castle pines, new construction castle pines", "title": "Castle Pines New Construction Guide", "blurb": "The Canyons and other new communities: builders, lot sizes and what homes cost.", "url": "", "category": "newbuild"},
+  {"area": "Parker New Builds", "keywords": "parker new build, parker new construction, new build parker, new construction parker", "title": "Parker New Construction Guide", "blurb": "Trails at Crowfoot and more: builders, floor plans and price ranges.", "url": "", "category": "newbuild"},
+  {"area": "Lone Tree New Builds", "keywords": "lone tree new build, lone tree new construction, new build lone tree, new construction lone tree", "title": "Lone Tree New Construction Guide", "blurb": "RidgeGate and nearby: newer homes near light rail and Park Meadows.", "url": "", "category": "newbuild"},
+  {"area": "Littleton New Builds", "keywords": "littleton new build, littleton new construction, new build littleton, new construction littleton", "title": "Littleton New Construction Guide", "blurb": "Sterling Ranch, Solstice and more: builders, trails and price ranges.", "url": "", "category": "newbuild"},
+  {"area": "Aurora New Builds", "keywords": "aurora new build, aurora new construction, new build aurora, new construction aurora", "title": "Aurora New Construction Guide", "blurb": "The Aurora Highlands, Harmony, Sky Ranch and more: builders and price ranges.", "url": "", "category": "newbuild"},
+  {"area": "Build a Custom Home", "keywords": "custom home, custom build, build a home, build my home, build a house", "title": "Custom Home Building Guide", "blurb": "Finding land, choosing a builder, budgets, timelines and financing a build.", "url": "", "category": "newbuild"},
 ];
 
 const SHOWN_STATUSES = new Set(["active", "coming soon", "coming_soon", "open house", "new", ""]);
@@ -58,6 +82,13 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   const socialIcons = SOCIALS.filter(({ key }) => okHref(site.socials[key]))
     .map(({ key, label }) => `<a class="soc" href="${esc(okHref(site.socials[key]))}" aria-label="${esc(label)}" title="${esc(label)}"${/^https/i.test(site.socials[key]) ? ' target="_blank" rel="noopener"' : ""}>${ICONS[key]}</a>`)
     .join("");
+  const videoCards = (site.videos || [])
+    .map((v) => {
+      const e = videoEmbed(v.url);
+      if (e) return `<figure class="video${e.tall ? " tall" : ""}"><iframe src="${esc(e.src)}" title="${esc(v.caption || "Video")}" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>${v.caption ? `<figcaption>${esc(v.caption)}</figcaption>` : ""}</figure>`;
+      return safeUrl(v.url) ? link(v.url, v.caption || "Watch the video", "Opens in a new tab") : "";
+    })
+    .join("");
   const galleryCards = site.gallery
     .filter((g) => imgUrl(g.img))
     .map((g) => {
@@ -66,13 +97,12 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     })
     .join("");
 
-  // Guides: an Instagram-style swipe carousel. Each slide links to the
-  // neighborhood page on the website and opens the gated guide download.
-  const guideSlides = guides
-    .map((g) => {
-      const learn = safeUrl(g.learnUrl) || safeUrl(cfg.websiteUrl);
-      const img = imgUrl(g.image);
-      return `<article class="slide" aria-roledescription="slide" aria-label="${esc(g.area)}">
+  // Guides: Instagram-style swipe carousels (local areas + new construction).
+  // Each slide links to the website and opens the gated guide download.
+  const slide = (g, learnText) => {
+    const learn = safeUrl(g.learnUrl) || safeUrl(cfg.websiteUrl);
+    const img = imgUrl(g.image);
+    return `<article class="slide" aria-roledescription="slide" aria-label="${esc(g.area)}">
         <div class="slide-media${img ? "" : " plain"}">
           ${img ? `<img src="${esc(img)}" alt="${esc(g.area)}" loading="lazy">` : ""}
           <span class="slide-area">${esc(g.area)}</span>
@@ -81,12 +111,25 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
           <h3>${esc(g.title)}</h3>
           ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
           <button type="button" class="solid slim" data-guide="${g.id}">Download the free guide</button>
-          ${learn ? `<a class="text-link" href="${esc(learn)}" target="_blank" rel="noopener">Learn about the neighborhood &rarr;</a>` : ""}
+          ${learn ? `<a class="text-link" href="${esc(learn)}" target="_blank" rel="noopener">${learnText} &rarr;</a>` : ""}
         </div>
       </article>`;
-    })
-    .join("");
-  const dots = guides.length > 1 ? guides.map((g, i) => `<button type="button" class="dot" aria-label="Show ${esc(g.area)}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("") : "";
+  };
+  const carousel = (list, id, title, sub, learnText) => {
+    if (!list.length) return "";
+    const many = list.length > 1;
+    return `<section aria-labelledby="${id}">
+    <h2 id="${id}">${title}</h2>
+    <p class="section-sub">${sub}</p>
+    <div class="carousel">
+      <div class="track" aria-roledescription="carousel" aria-label="${title}">${list.map((g) => slide(g, learnText)).join("")}</div>
+      ${many ? `<button type="button" class="arrow prev" aria-label="Previous" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next" data-dir="1">&#8250;</button>` : ""}
+    </div>
+    ${many ? `<div class="dots">${list.map((g, i) => `<button type="button" class="dot" aria-label="Show ${esc(g.area)}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}
+  </section>`;
+  };
+  const areaGuides = guides.filter((g) => g.category !== "newbuild");
+  const newGuides = guides.filter((g) => g.category === "newbuild");
 
   const listingCards = featured
     .map((l) => {
@@ -197,7 +240,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .slide-media.plain { aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), var(--ink); }
   .slide-media.plain::before { content:""; position:absolute; inset:14px; border:1px solid var(--accent); opacity:.6; }
   .slide-area { position:absolute; left:20px; right:20px; bottom:16px; z-index:1; color:#fff; font:600 1.9rem/1.1 var(--serif); letter-spacing:.01em; }
-  .slide-media.plain .slide-area { position:static; text-align:center; font-size:2.2rem; }
+  .slide-media.plain .slide-area { position:static; text-align:center; font-size:1.85rem; padding:0 36px; }
   .slide-body { padding:20px 20px 22px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; flex:1; }
   .slide-body h3 { font:600 1.35rem/1.25 var(--serif); margin:0; color:var(--ink); }
   .slide-body p { color:var(--muted); margin:0; font-size:.93rem; }
@@ -210,7 +253,14 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .dot[aria-current="true"] { background:var(--ink); width:20px; border-radius:4px; transition:width .2s; }
   .listing h3 a { color:inherit; text-decoration:none; }
   .row-links { display:flex; gap:18px; margin-top:10px !important; }
-  footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:56px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
+  .videos { margin-top:18px; display:grid; gap:16px; }
+  .video { margin:0; background:var(--paper); border:1px solid var(--line); border-radius:4px; overflow:hidden; }
+  .video iframe { width:100%; aspect-ratio:16/9; border:0; display:block; background:#000; }
+  .video.tall iframe { aspect-ratio:9/16; max-height:80vh; }
+  .video figcaption { padding:12px 16px; font:600 1.1rem/1.3 var(--serif); color:var(--ink); text-align:center; }
+  .lockup { text-align:center; margin:56px 0 0; padding-top:30px; border-top:1px solid var(--line); }
+  .lockup img { width:min(260px, 70%); height:auto; }
+  footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:36px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
 
   dialog { width:min(560px, 100%); max-height:100dvh; border:0; padding:0; border-radius:6px; background:var(--paper); color:var(--ink); }
   dialog::backdrop { background:rgba(24,22,20,.55); }
@@ -254,6 +304,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
   ${S.gallery && galleryCards ? `<section aria-labelledby="gal"><h2 id="gal">${esc(site.galleryTitle || "The Collection")}</h2><div class="gallery">${galleryCards}</div></section>` : ""}
 
+  ${S.videos && videoCards ? `<section aria-labelledby="vid"><h2 id="vid">${esc(site.videosTitle || "Watch")}</h2><div class="videos">${videoCards}</div></section>` : ""}
+
   ${S.about && imgUrl(site.images.about) ? `<section class="about">
     <a href="${esc(safeUrl(site.aboutUrl) || safeUrl(cfg.websiteUrl))}" target="_blank" rel="noopener"><img src="${esc(imgUrl(site.images.about))}" alt="Meet ${esc(site.name)}" loading="lazy"></a>
     <div>
@@ -264,15 +316,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     </div>
   </section>` : ""}
 
-  ${S.guides && guides.length ? `<section aria-labelledby="guides">
-    <h2 id="guides">Local Guides</h2>
-    <p class="section-sub">Living south of Denver: swipe through free guides to each community</p>
-    <div class="carousel">
-      <div class="track" id="track" aria-roledescription="carousel" aria-label="Local guides">${guideSlides}</div>
-      ${dots ? `<button type="button" class="arrow prev" aria-label="Previous guide" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next guide" data-dir="1">&#8250;</button>` : ""}
-    </div>
-    ${dots ? `<div class="dots">${dots}</div>` : ""}
-  </section>` : ""}
+  ${S.guides ? carousel(areaGuides, "guides", "Local Guides", "Living south of Denver: swipe through free guides to each community", "Learn about the neighborhood") : ""}
+
+  ${S.newbuilds ? carousel(newGuides, "newbuilds", "New Construction &amp; Custom Homes", "New-build communities by area, builder incentives and building your own home", "Explore new homes") : ""}
 
   ${S.listings && listingCards ? `<section aria-labelledby="listings"><h2 id="listings">Featured Homes</h2>${listingCards}</section>` : ""}
 
@@ -282,6 +328,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <div class="center"><button type="button" class="ghost" data-guide="">Ask a question</button></div>
   </section>` : ""}
 
+  ${imgUrl(site.images.brokerLogo) ? `<div class="lockup"><a href="${esc(safeUrl(cfg.websiteUrl) || "#")}" target="_blank" rel="noopener"><img src="${esc(imgUrl(site.images.brokerLogo))}" alt="${esc([site.brand, site.brokerage].filter(Boolean).join(" · "))}" loading="lazy"></a></div>` : ""}
   <footer>
     ${esc(site.name)}${site.brand ? ` · ${esc(site.brand)}` : ""}${site.brokerage ? `<br>${esc(site.brokerage)}` : ""}${site.license ? `<br>License ${esc(site.license)}` : ""}<br>Equal Housing Opportunity
   </footer>
@@ -301,6 +348,12 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       </div>
       <div class="field"><label class="lbl" for="f-email">Email</label><input type="email" id="f-email" name="email" required maxlength="120" autocomplete="email"></div>
       <fieldset><legend>I am</legend><div class="choices">${radios("role", ROLES)}</div></fieldset>
+      <div class="row" id="buy-wrap">
+        <div class="field"><label class="lbl" for="f-budget">My budget</label>
+          <select id="f-budget" name="budget"><option value="" disabled selected>Choose a range</option>${opts(BUDGETS)}</select></div>
+        <div class="field"><label class="lbl" for="f-lender">Financing</label>
+          <select id="f-lender" name="lender"><option value="" disabled selected>Do you have a lender?</option>${opts(LENDER)}</select></div>
+      </div>
       <div class="field"><label class="lbl" for="f-time">When would you like to make a move?</label>
         <select id="f-time" name="timeframe" required><option value="" disabled selected>Choose a timeframe</option>${opts(TIMEFRAMES)}</select></div>
       <div class="field"><label class="lbl" for="f-q">The one question you'd most like answered</label>
@@ -322,18 +375,27 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
 <script>
   const GUIDES = ${JSON.stringify(guideMeta).replace(/</g, "\\u003c")};
-  const track = document.getElementById("track");
-  if (track) {
-    const slides = [...track.children], dotEls = [...document.querySelectorAll(".dot")];
-    const go = (i) => slides[Math.max(0, Math.min(slides.length - 1, i))].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "center" });
-    const current = () => slides.reduce((best, sl, i) => Math.abs(sl.offsetLeft + sl.offsetWidth / 2 - track.scrollLeft - track.clientWidth / 2) < Math.abs(slides[best].offsetLeft + slides[best].offsetWidth / 2 - track.scrollLeft - track.clientWidth / 2) ? i : best, 0);
+  document.querySelectorAll(".carousel").forEach((car) => {
+    const track = car.querySelector(".track"), slides = [...track.children];
+    const dotEls = [...car.parentElement.querySelectorAll(".dot")];
+    const mid = (el) => el.offsetLeft + el.offsetWidth / 2 - track.scrollLeft - track.clientWidth / 2;
+    const current = () => slides.reduce((best, sl, i) => (Math.abs(mid(sl)) < Math.abs(mid(slides[best])) ? i : best), 0);
+    const go = (i) => { const el = slides[Math.max(0, Math.min(slides.length - 1, i))]; track.scrollBy({ left: mid(el), behavior: "smooth" }); };
     track.addEventListener("scroll", () => { const c = current(); dotEls.forEach((d, i) => d.setAttribute("aria-current", i === c ? "true" : "false")); }, { passive: true });
     dotEls.forEach((d) => d.addEventListener("click", () => go(Number(d.dataset.slide))));
-    document.querySelectorAll(".arrow").forEach((a) => a.addEventListener("click", () => go(current() + Number(a.dataset.dir))));
-  }
+    car.querySelectorAll(".arrow").forEach((a) => a.addEventListener("click", () => go(current() + Number(a.dataset.dir))));
+  });
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
   const q = form.elements.question, otherWrap = document.getElementById("other-wrap");
   q.addEventListener("change", () => { otherWrap.hidden = q.value !== "Something else"; });
+  const buyWrap = document.getElementById("buy-wrap");
+  const syncRole = () => {
+    const r = (form.querySelector("input[name=role]:checked") || {}).value || "";
+    const buying = /buy|build/i.test(r);
+    buyWrap.hidden = !buying && r !== "";
+    form.elements.budget.required = form.elements.lender.required = buying;
+  };
+  form.querySelectorAll("input[name=role]").forEach((x) => x.addEventListener("change", syncRole));
   const openReg = (id) => {
     const g = GUIDES.find((x) => String(x.id) === String(id));
     form.elements.guide.value = g ? g.id : "";
@@ -382,6 +444,8 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
     phone: clip(data.phone, 30),
     role: clip(data.role, 40),
     timeframe: clip(data.timeframe, 40),
+    budget: clip(data.budget, 40),
+    lender: clip(data.lender, 60),
     question: clip(data.question, 120),
     question_other: clip(data.question_other, 500),
     guide: null,
@@ -391,6 +455,9 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
   if (lead.phone.replace(/\D/g, "").length < 7) return { error: "valid phone required" };
   if (!ROLES.includes(lead.role)) return { error: "choose buyer/seller" };
   if (!TIMEFRAMES.includes(lead.timeframe)) return { error: "choose timeframe" };
+  if (lead.budget && !BUDGETS.includes(lead.budget)) return { error: "choose budget" };
+  if (lead.lender && !LENDER.includes(lead.lender)) return { error: "choose financing" };
+  if (BUYING(lead.role) && (!lead.budget || !lead.lender)) return { error: "choose budget and financing" };
   if (!QUESTIONS.includes(lead.question)) return { error: "choose a question" };
   if (data.guide !== undefined && data.guide !== "") {
     const g = guides[Number(data.guide)];
@@ -406,6 +473,8 @@ export function leadSummary(lead) {
     `Phone: ${lead.phone}`,
     `I am: ${lead.role}`,
     `Timeframe: ${lead.timeframe}`,
+    ...(lead.budget ? [`Budget: ${lead.budget}`] : []),
+    ...(lead.lender ? [`Financing: ${lead.lender}`] : []),
     `Question: ${lead.question}${lead.question === "Something else" && lead.question_other ? ` (${lead.question_other})` : ""}`,
     `Guide: ${lead.guide ? lead.guide.title : "(none, general question)"}`,
   ].join("\n");
@@ -415,6 +484,9 @@ export function buildFubLeadEvent(lead) {
   const [firstName, ...rest] = lead.name.split(/\s+/);
   const tags = ["Link in Bio", `Timeframe: ${lead.timeframe}`, lead.role];
   if (lead.guide) tags.push(`Guide: ${lead.guide.area}`);
+  if (lead.budget) tags.push(`Budget: ${lead.budget}`);
+  if (lead.lender === "I'd like a lender recommendation" || lead.lender === "Not sure yet") tags.push("Needs Lender");
+  if (/new construction|custom home/i.test(lead.role) || lead.guide?.category === "newbuild") tags.push("New Construction");
   return {
     source: "Instagram Link in Bio",
     system: "Listing DM Bot",

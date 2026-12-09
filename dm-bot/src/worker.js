@@ -18,6 +18,7 @@ export function config(env) {
     firstName: env.FIRST_NAME || "Lana",
     logoUrl: env.LOGO_URL ?? "/img/signature-white.png",
     aboutImage: env.ABOUT_IMAGE ?? "/img/about.jpg",
+    brokerLogoUrl: env.BROKER_LOGO_URL ?? "/img/lana-liv-lockup.png",
     aboutUrl: env.ABOUT_URL || "",
     aboutTitle: env.ABOUT_TITLE || "",
     aboutText: env.ABOUT_TEXT || "",
@@ -79,15 +80,16 @@ export function listingForComment(listings, mediaId, text) {
 export function guideForText(guides, text) {
   const t = " " + String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
   if (t.trim().split(/\s+/).length > 5) return -1;
-  return (
-    guides.findIndex((g) =>
-      String(g.keywords || g.area || "")
-        .split(",")
-        .map((k) => k.trim().toLowerCase().replace(/[^a-z0-9]+/g, " "))
-        .filter(Boolean)
-        .some((k) => t.includes(" " + k + " "))
-    )
-  );
+  // The most specific (longest) matching keyword wins, so "castle rock new build"
+  // picks the new-construction guide over the Castle Rock area guide.
+  let best = -1, bestLen = 0;
+  guides.forEach((g, i) => {
+    for (const raw of String(g.keywords || g.area || "").split(",")) {
+      const k = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      if (k && t.includes(" " + k + " ") && k.length > bestLen) { best = i; bestLen = k.length; }
+    }
+  });
+  return best;
 }
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

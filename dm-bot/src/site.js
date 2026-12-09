@@ -6,7 +6,8 @@
 export const SITE_KEY = "site:v1";
 const MAX_LINKS = 20;
 const MAX_GALLERY = 12;
-const MAX_GUIDES = 16;
+const MAX_GUIDES = 30;
+const MAX_VIDEOS = 8;
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024;
 const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -66,6 +67,7 @@ export function defaultSite(cfg) {
       headshot: cfg.photoUrl || "",
       about: cfg.aboutImage || "",
       logo: cfg.logoUrl || "",
+      brokerLogo: cfg.brokerLogoUrl || "",
     },
     socials: {
       instagram: cfg.socials?.instagram || "",
@@ -88,6 +90,8 @@ export function defaultSite(cfg) {
     ],
     gallery: [],
     galleryTitle: "The Collection",
+    videos: [],
+    videosTitle: "Watch",
     guides: (cfg.guides || []).map((g) => ({
       area: g.area || "",
       title: g.title || "",
@@ -96,8 +100,9 @@ export function defaultSite(cfg) {
       image: g.image || "",
       learnUrl: g.learnUrl || "",
       url: g.url || "",
+      category: g.category === "newbuild" ? "newbuild" : "area",
     })),
-    sections: { about: true, gallery: true, guides: true, listings: true, question: true },
+    sections: { about: true, gallery: true, videos: true, guides: true, newbuilds: true, listings: true, question: true },
   };
 }
 
@@ -160,6 +165,7 @@ export function sanitizeSite(input, defaults) {
       headshot: "headshot" in images ? safeImg(images.headshot) : d.images.headshot,
       about: "about" in images ? safeImg(images.about) : d.images.about,
       logo: "logo" in images ? safeImg(images.logo) : d.images.logo,
+      brokerLogo: "brokerLogo" in images ? safeImg(images.brokerLogo) : d.images.brokerLogo,
     },
     socials: Object.fromEntries(SOCIALS.map(({ key }) => [key, safeSocial(key, key in socials ? socials[key] : d.socials[key])])),
     links: (Array.isArray(i.links) ? i.links : d.links)
@@ -171,6 +177,11 @@ export function sanitizeSite(input, defaults) {
       .map((g) => ({ img: safeImg(g?.img), caption: clip(g?.caption, 100), url: safeHttps(g?.url) }))
       .filter((g) => g.img),
     galleryTitle: clip(i.galleryTitle ?? d.galleryTitle, 60),
+    videos: (Array.isArray(i.videos) ? i.videos : d.videos)
+      .slice(0, MAX_VIDEOS)
+      .map((v) => ({ url: safeHttps(v?.url), caption: clip(v?.caption, 100) }))
+      .filter((v) => v.url),
+    videosTitle: clip(i.videosTitle ?? d.videosTitle, 60),
     guides: (Array.isArray(i.guides) ? i.guides : d.guides)
       .slice(0, MAX_GUIDES)
       .map((g) => ({
@@ -181,6 +192,7 @@ export function sanitizeSite(input, defaults) {
         image: safeImg(g?.image),
         learnUrl: safeHttps(g?.learnUrl),
         url: safeHttps(g?.url), // the PDF: only revealed after registration
+        category: g?.category === "newbuild" ? "newbuild" : "area",
       }))
       .filter((g) => g.area && g.title),
     sections: Object.fromEntries(Object.keys(d.sections).map((k) => [k, k in sections ? !!sections[k] : d.sections[k]])),
@@ -207,7 +219,7 @@ export async function loadSite(kv, cfg) {
 }
 
 const mediaIds = (site) =>
-  [site.images.headshot, site.images.about, site.images.logo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image)]
+  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image)]
     .map((u) => /^\/media\/([a-f0-9-]{36})$/.exec(u || "")?.[1])
     .filter(Boolean);
 
@@ -324,7 +336,7 @@ function renderAdmin(cfg) {
   h2 { font:600 1.45rem var(--serif); margin:0 0 4px; color:var(--navy); }
   .hint { color:var(--muted); font-size:.88rem; margin:0 0 16px; }
   label { display:block; font-size:.78rem; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin:12px 0 5px; color:#333; }
-  input[type=text], input[type=url], input[type=password], textarea { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fcfbf9; }
+  input[type=text], input[type=url], input[type=password], textarea, select { width:100%; padding:11px 12px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fcfbf9; }
   input:focus, textarea:focus { outline:2px solid var(--gold); border-color:transparent; }
   textarea { min-height:90px; resize:vertical; }
   .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 14px; }
@@ -381,8 +393,9 @@ function renderAdmin(cfg) {
       <div class="frame round" data-img="headshot"><div class="box">Tap to add your headshot</div><div class="busy">Uploading…</div><div class="cap">Headshot</div></div>
       <div class="frame tall" data-img="about"><div class="box">Tap to add a second photo</div><div class="busy">Uploading…</div><div class="cap">Featured photo</div></div>
       <div class="frame" data-img="logo" data-png="1"><div class="box" style="background-color:var(--navy);background-size:contain;background-origin:content-box">Tap to add a logo (white PNG)</div><div class="busy">Uploading…</div><div class="cap">Signature logo</div></div>
+      <div class="frame" data-img="brokerLogo" data-png="1"><div class="box" style="background-size:contain;background-origin:content-box;background-color:#fff">Tap to add your brand + brokerage logo</div><div class="busy">Uploading…</div><div class="cap">Brand + brokerage logo</div></div>
     </div>
-    <div class="tools" style="margin-top:10px"><button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button></div>
+    <div class="tools" style="margin-top:10px"><button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button> <button class="small danger" type="button" data-clear="brokerLogo">Remove brokerage logo</button></div>
   </section>
 
   <section class="card">
@@ -423,8 +436,16 @@ function renderAdmin(cfg) {
   </section>
 
   <section class="card">
+    <h2>Videos</h2>
+    <p class="hint">Paste a YouTube link (videos or Shorts) or a Vimeo link and it plays right on your page. Instagram or TikTok links show as a "Watch" button. Tip: upload reels to YouTube Shorts too, so they play on the page.</p>
+    <label for="videosTitle">Section title</label><input type="text" id="videosTitle" data-f="videosTitle" maxlength="60">
+    <div id="videos" style="margin-top:14px"></div>
+    <button type="button" id="addVideo">+ Add a video</button>
+  </section>
+
+  <section class="card">
     <h2>Local Guides</h2>
-    <p class="hint">Each guide is one slide in the carousel. "Comment words" are what people comment or DM to get it (e.g. castle rock). The PDF link is only revealed after someone registers.</p>
+    <p class="hint">Each guide is one slide. Choose which carousel it shows in: Local guides or New construction. "Comment words" are what people comment or DM to get it (e.g. castle rock). The PDF link is only revealed after someone registers.</p>
     <div class="gal" id="guides"></div>
     <p style="margin-top:14px"><button type="button" id="addGuide">+ Add a guide</button></p>
   </section>
@@ -444,7 +465,9 @@ function renderAdmin(cfg) {
     <p class="hint">Show or hide parts of your page.</p>
     <label class="check"><input type="checkbox" data-s="about"> About me</label>
     <label class="check"><input type="checkbox" data-s="gallery"> Luxury home gallery</label>
+    <label class="check"><input type="checkbox" data-s="videos"> Videos</label>
     <label class="check"><input type="checkbox" data-s="guides"> Local guides</label>
+    <label class="check"><input type="checkbox" data-s="newbuilds"> New construction &amp; custom homes</label>
     <label class="check"><input type="checkbox" data-s="listings"> Featured listings (from your sheet)</label>
     <label class="check"><input type="checkbox" data-s="question"> "Have a question?" button</label>
   </section>
@@ -562,6 +585,18 @@ function renderAdmin(cfg) {
         ])]));
     });
 
+    const vd = $("#videos"); vd.innerHTML = "";
+    site.videos.forEach((v, i) => {
+      const f = (k, ph) => { const x = el("input", { type: "text", value: v[k] || "", placeholder: ph }); x.oninput = () => { v[k] = x.value; mark(); }; return x; };
+      const move = (d) => { const j = i + d; if (j < 0 || j >= site.videos.length) return; [site.videos[i], site.videos[j]] = [site.videos[j], site.videos[i]]; mark(); render(); };
+      vd.append(el("div", { className: "row" }, [el("label", { textContent: "Video link" }), f("url", "https://youtube.com/..."), el("label", { textContent: "Caption" }), f("caption", "e.g. Tour: Castle Pines estate"),
+        el("div", { className: "tools" }, [
+          el("button", { type: "button", className: "small", textContent: "↑", onclick: () => move(-1) }),
+          el("button", { type: "button", className: "small", textContent: "↓", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { site.videos.splice(i, 1); mark(); render(); } }),
+        ])]));
+    });
+
     const gd = $("#guides"); gd.innerHTML = "";
     site.guides.forEach((g, i) => {
       const box = el("div", { className: "box", textContent: "Tap to add a cover photo" }); paint(box, g.image);
@@ -569,7 +604,9 @@ function renderAdmin(cfg) {
       fr.onclick = () => choose(fr, false, (u) => { g.image = u; });
       const f = (k, lbl, ph) => { const x = el(k === "blurb" ? "textarea" : "input", { value: g[k] || "", placeholder: ph || "" }); if (k !== "blurb") x.type = "text"; x.oninput = () => { g[k] = x.value; mark(); }; return [el("label", { textContent: lbl }), x]; };
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.guides.length) return; [site.guides[i], site.guides[j]] = [site.guides[j], site.guides[i]]; mark(); render(); };
-      gd.append(el("div", { className: "row" }, [fr,
+      const cat = el("select", {}, [el("option", { value: "area", textContent: "Local guides carousel" }), el("option", { value: "newbuild", textContent: "New construction carousel" })]);
+      cat.value = g.category || "area"; cat.onchange = () => { g.category = cat.value; mark(); };
+      gd.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Show in" }), cat,
         ...f("area", "Area", "Castle Rock"), ...f("title", "Guide title", "Castle Rock Living Guide"), ...f("blurb", "Short description"),
         ...f("keywords", "Comment words (comma separated)", "castle rock"), ...f("learnUrl", "Learn about the neighborhood link", "https://thelanacollection.com/..."),
         ...f("url", "Guide PDF link", "https://"),
@@ -587,7 +624,8 @@ function renderAdmin(cfg) {
     ["primary", "accent", "background"].forEach((k) => { const c = $("#c-" + k); c.value = site.colors[k]; c.oninput = () => { site.colors[k] = c.value; mark(); }; });
   }
 
-  $("#addGuide").onclick = () => { if (site.guides.length >= 16) return alert("Up to 16 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "" }); mark(); render(); };
+  $("#addVideo").onclick = () => { if (site.videos.length >= 8) return alert("Up to 8 videos."); site.videos.push({ url: "", caption: "" }); mark(); render(); };
+  $("#addGuide").onclick = () => { if (site.guides.length >= 30) return alert("Up to 30 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "", category: "area" }); mark(); render(); };
   $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
   $("#addPhoto").onclick = () => {
     if (site.gallery.length >= 12) return alert("The gallery holds up to 12 photos.");

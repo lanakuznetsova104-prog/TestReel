@@ -83,7 +83,9 @@ Open `PUBLIC_URL/admin` on your phone or computer and sign in with `ADMIN_PASSWO
 - **Social icons**: paste a link or an @handle (Instagram, Facebook, YouTube, TikTok, Pinterest, LinkedIn, X, Zillow, email, phone). Blank = hidden.
 - **Link buttons**: add, rename, reorder (↑ ↓), delete; "Highlight" makes a button navy.
 - **Luxury home gallery**: up to 12 photos with a caption and optional link.
-- **Local guides (carousel)**: one slide per area: cover photo, title, description, comment words (e.g. "castle rock"), "Learn about the neighborhood" link to your website, and the PDF link (revealed only after someone registers). Comment words you save here are what the DM bot listens for.
+- **Videos**: paste YouTube (incl. Shorts) or Vimeo links and they play on the page; Instagram/TikTok links show as a button.
+- **Brand + brokerage logo**: The Lana Collection | LIV Sotheby's lockup shown above the footer.
+- **Local guides (carousel)**: one slide per area: cover photo, title, description, comment words (e.g. "castle rock"), "Learn about the neighborhood" link to your website, and the PDF link (revealed only after someone registers). Each guide is set to show in either the Local Guides or the New Construction & Custom Homes carousel. Comment words you save here are what the DM bot listens for.
 - **Colors**: presets (Navy & Champagne is the default) or your own.
 - **Sections**: show/hide About, Gallery, Guides, Listings, Question.
 
