@@ -26,3 +26,6 @@ then open http://localhost:8000.
 - `ort/` — ONNX Runtime Web wasm
 - `models/onnx-community/whisper-tiny_timestamped/` — model; ONNX weights are stored as base64 text parts (`weights.json` lists them) because the artifact host does not serve `.onnx`
 - `hyperframes-demo/` — a HyperFrames composition (HTML → MP4) with timed captions; render with `npx hyperframes render hyperframes-demo -o out.mp4`
+
+## dm-bot/
+Link-in-bio page with gated South Denver guide registrations (to Follow Up Boss + email) and Instagram/Facebook DM and comment auto-replies powered by Claude. See `dm-bot/SETUP.md`.

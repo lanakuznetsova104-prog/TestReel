@@ -1,0 +1,44 @@
+name = "delana-links-bot"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Conversation memory, duplicate protection, human-takeover pauses.
+# Create with: npx wrangler kv namespace create BOT_KV   (paste the id below)
+[[kv_namespaces]]
+binding = "BOT_KV"
+id = "REPLACE_WITH_KV_ID"
+
+[vars]
+AGENT_NAME = "Delana"
+TAGLINE = "South Denver Real Estate · Castle Rock · Castle Pines"
+BROKERAGE = ""
+LICENSE_NUMBER = ""
+WEBSITE_URL = "https://delanacollection.com"
+BLOG_URL = ""
+LIFE_URL = ""
+LIFE_LABEL = "Lana Life"
+LIFE_SUB = "Lana Life Design"
+BOOKING_URL = ""
+HOME_VALUE_URL = ""
+PHOTO_URL = ""
+BRAND_COLOR = "#9a7b4f"
+PUBLIC_URL = ""          # this worker's URL, e.g. https://delana-links-bot.<you>.workers.dev or links.delanacollection.com
+LISTINGS_CSV_URL = ""    # Google Sheet > File > Share > Publish to web > CSV
+ALERT_EMAIL = ""
+META_PAGE_ID = ""
+META_IG_USER_ID = ""
+META_APP_ID = ""
+META_GRAPH_VERSION = "v23.0"
+CLAUDE_MODEL = "claude-opus-5-5"
+CLAUDE_EFFORT = "low"
+HUMAN_PAUSE_HOURS = "12"
+BOT_PAUSED = "false"
+GUIDES = '''[
+ {"area":"Castle Rock","keywords":"castle rock","title":"Castle Rock Living Guide","blurb":"Neighborhoods, parks, trails, dining and market snapshot.","url":""},
+ {"area":"Castle Pines","keywords":"castle pines","title":"Castle Pines Living Guide","blurb":"Golf, open space, communities and what homes cost.","url":""},
+ {"area":"Greenwood Village","keywords":"greenwood village, greenwood","title":"Greenwood Village Living Guide","blurb":"Commute, amenities, neighborhoods and market snapshot.","url":""}
+]'''
+
+# Secrets (never put these above). Set each with: npx wrangler secret put NAME
+#   ANTHROPIC_API_KEY, META_APP_SECRET, META_PAGE_TOKEN, META_VERIFY_TOKEN, FUB_API_KEY, RESEND_API_KEY

@@ -1,0 +1,22 @@
+{
+  "name": "delana-links-bot",
+  "version": "1.0.0",
+  "description": "Link-in-bio page + Instagram/Facebook DM and comment auto-replies for real estate",
+  "main": "index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.18.0"
+  },
+  "type": "module",
+  "devDependencies": {
+    "wrangler": "^4.172.1"
+  }
+}

@@ -1,0 +1,306 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import crypto from "node:crypto";
+import worker, { processEvent, listingForComment, guideForText } from "../src/worker.js";
+import { parseCsv, buildSystemPrompt, buildFubEvent } from "../src/core.js";
+import { parseWebhook, verifySignature } from "../src/meta.js";
+import { parseLead, DEFAULT_GUIDES } from "../src/linkpage.js";
+
+const CSV = `keyword,address,city,state,zip,price,beds,baths,sqft,status,open_house,listing_url,photo_url,post_ids,mls_number
+OAK,"12 Oak St, Unit 3",Austin,TX,78701,"$650,000",3,2,1800,Active,Sat 1-3pm,https://delanacollection.com/oak,https://img.example/oak.jpg,"17900001,123_456",MLS1
+ELM,9 Elm Ave,Austin,TX,78702,$500000,2,1,1100,Pending,,https://delanacollection.com/elm,,,MLS2
+`;
+
+function kvMock() {
+  const m = new Map();
+  return { m, get: async (k) => m.get(k) ?? null, put: async (k, v) => void m.set(k, v) };
+}
+
+const ENV = {
+  AGENT_NAME: "Delana",
+  WEBSITE_URL: "https://delanacollection.com",
+  BOOKING_URL: "https://calendly.com/example/showing",
+  LISTINGS_CSV_URL: "https://sheet.example/listings.csv",
+  META_APP_SECRET: "appsecret",
+  META_VERIFY_TOKEN: "verifyme",
+  META_PAGE_ID: "PAGE1",
+  META_IG_USER_ID: "IG1",
+  META_APP_ID: "APP1",
+  META_PAGE_TOKEN: "pagetoken",
+  ANTHROPIC_API_KEY: "sk-test",
+  FUB_API_KEY: "fubkey",
+  RESEND_API_KEY: "re_test",
+  ALERT_EMAIL: "agent@example.com",
+  PUBLIC_URL: "https://links.example",
+  BLOG_URL: "https://delanacollection.com/blog",
+  LIFE_URL: "https://lanalifedesign.example",
+  GUIDES: JSON.stringify([
+    { area: "Castle Rock", keywords: "castle rock", title: "Castle Rock Living Guide", blurb: "b", url: "https://files.example/castle-rock.pdf" },
+    { area: "Castle Pines", title: "Castle Pines Living Guide", blurb: "b", url: "https://files.example/castle-pines.pdf" },
+  ]),
+};
+
+function claudeReply(obj) {
+  return {
+    id: "msg_1", type: "message", role: "assistant", model: "claude-opus-5-5",
+    content: [{ type: "text", text: JSON.stringify(obj) }],
+    stop_reason: "end_turn", stop_details: null,
+    usage: { input_tokens: 10, output_tokens: 10 },
+  };
+}
+
+const HOT = {
+  reply: "12 Oak St is $650,000, 3 bd/2 ba. Book a showing: https://calendly.com/example/showing",
+  public_comment_reply: "Just sent you a DM! 📩",
+  intent: "showing_request",
+  matched_listing_keyword: "OAK",
+  hot_lead: true,
+  needs_human: false,
+  contact: { name: "Jane Doe", phone: "512-555-0100", email: "" },
+};
+
+// Global fetch mock routing every outbound call.
+function installFetch(claudeObj) {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url instanceof Request ? url.url : url);
+    const body = init.body ? (typeof init.body === "string" ? init.body : await new Response(init.body).text()) : "";
+    calls.push({ url: u, method: init.method || "GET", body });
+    const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { "content-type": "application/json" } });
+    if (u.startsWith("https://api.anthropic.com/")) return json(claudeReply(claudeObj));
+    if (u.startsWith("https://sheet.example/")) return new Response(CSV);
+    if (u.includes("graph.facebook.com") && (init.method || "GET") === "GET") return json({ name: "Jane Doe", username: "janed" });
+    if (u.includes("graph.facebook.com")) return json({ recipient_id: "x", message_id: "m" });
+    if (u.startsWith("https://api.followupboss.com/")) return json({ id: 1 });
+    if (u.startsWith("https://api.resend.com/")) return json({ id: "e1" });
+    return json({ error: "unexpected " + u }, 500);
+  };
+  return calls;
+}
+
+function sign(raw) {
+  return "sha256=" + crypto.createHmac("sha256", ENV.META_APP_SECRET).update(raw).digest("hex");
+}
+
+async function runWorker(req, env = ENV) {
+  const pending = [];
+  const res = await worker.fetch(req, env, { waitUntil: (p) => pending.push(p) });
+  await Promise.all(pending);
+  return res;
+}
+
+test("CSV parsing handles quotes and commas", () => {
+  const rows = parseCsv(CSV);
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].address, "12 Oak St, Unit 3");
+  assert.equal(rows[0].price, "$650,000");
+  assert.equal(rows[0].post_ids, "17900001,123_456");
+});
+
+test("system prompt carries listings, website, fair housing rules", () => {
+  const p = buildSystemPrompt({ agentName: "Delana", websiteUrl: "https://delanacollection.com", bookingUrl: "" }, parseCsv(CSV));
+  assert.match(p, /12 Oak St/);
+  assert.match(p, /delanacollection\.com/);
+  assert.match(p, /FAIR HOUSING/);
+  assert.match(p, /untrusted/);
+});
+
+test("comment is matched to listing by post id, then by keyword", () => {
+  const l = parseCsv(CSV);
+  assert.equal(listingForComment(l, "17900001", "hi"), "OAK");
+  assert.equal(listingForComment(l, "999", "info on ELM please"), "ELM");
+  assert.equal(listingForComment(l, "999", "nice kitchen"), "");
+});
+
+test("webhook verification handshake", async () => {
+  const ok = await runWorker(new Request("https://bot/webhook?hub.mode=subscribe&hub.verify_token=verifyme&hub.challenge=42"));
+  assert.equal(await ok.text(), "42");
+  const bad = await runWorker(new Request("https://bot/webhook?hub.mode=subscribe&hub.verify_token=nope&hub.challenge=42"));
+  assert.equal(bad.status, 403);
+});
+
+test("rejects unsigned / wrongly signed webhooks", async () => {
+  const raw = JSON.stringify({ object: "instagram", entry: [] });
+  const res = await runWorker(new Request("https://bot/webhook", { method: "POST", body: raw, headers: { "x-hub-signature-256": "sha256=deadbeef" } }));
+  assert.equal(res.status, 401);
+  assert.equal(await verifySignature("appsecret", raw, sign(raw)), true);
+});
+
+test("end to end: Instagram DM -> Claude -> DM sent, FUB lead, email alert", async () => {
+  const calls = installFetch(HOT);
+  const raw = JSON.stringify({
+    object: "instagram",
+    entry: [{ id: "IG1", messaging: [{ sender: { id: "U1" }, recipient: { id: "IG1" }, message: { mid: "mid.1", text: "Is the Oak St house available? Can I see it Saturday? 512-555-0100" } }] }],
+  });
+  const res = await runWorker(new Request("https://bot/webhook", { method: "POST", body: raw, headers: { "x-hub-signature-256": sign(raw) } }));
+  assert.equal(res.status, 200);
+
+  const claude = calls.find((c) => c.url.startsWith("https://api.anthropic.com/"));
+  assert.ok(claude, "Claude called");
+  const req = JSON.parse(claude.body);
+  assert.equal(req.model, "claude-opus-5-5");
+  assert.equal(req.output_config.format.type, "json_schema");
+  assert.match(req.messages.at(-1).content, /Oak St house/);
+
+  const dm = calls.find((c) => c.url.includes("/PAGE1/messages"));
+  assert.ok(dm, "DM sent");
+  assert.deepEqual(JSON.parse(dm.body).recipient, { id: "U1" });
+  assert.match(JSON.parse(dm.body).message.text, /650,000/);
+
+  const fub = calls.find((c) => c.url.startsWith("https://api.followupboss.com/"));
+  assert.ok(fub, "FUB event created");
+  const ev = JSON.parse(fub.body);
+  assert.equal(ev.source, "Instagram DM");
+  assert.equal(ev.person.phones[0].value, "512-555-0100");
+  assert.equal(ev.property.street, "12 Oak St, Unit 3");
+  assert.equal(ev.property.price, 650000);
+
+  assert.ok(calls.find((c) => c.url.startsWith("https://api.resend.com/")), "email alert sent");
+});
+
+test("Instagram comment -> private DM + public reply, listing from post id", async () => {
+  const calls = installFetch(HOT);
+  const raw = JSON.stringify({
+    object: "instagram",
+    entry: [{ id: "IG1", changes: [{ field: "comments", value: { id: "C1", text: "Price?", from: { id: "U2", username: "buyer2" }, media: { id: "17900001" } } }] }],
+  });
+  await runWorker(new Request("https://bot/webhook", { method: "POST", body: raw, headers: { "x-hub-signature-256": sign(raw) } }));
+  const userTurn = JSON.parse(calls.find((c) => c.url.startsWith("https://api.anthropic.com/")).body).messages.at(-1).content;
+  assert.match(userTurn, /listing keyword: OAK/);
+  assert.match(userTurn, /channel: instagram_comment/);
+  const priv = calls.find((c) => c.url.includes("/PAGE1/messages"));
+  assert.deepEqual(JSON.parse(priv.body).recipient, { comment_id: "C1" });
+  assert.ok(calls.find((c) => c.url.includes("/C1/replies")), "public reply posted");
+});
+
+test("Facebook page comment -> private reply + /comments public reply", async () => {
+  const calls = installFetch(HOT);
+  const raw = JSON.stringify({
+    object: "page",
+    entry: [{ id: "PAGE1", changes: [{ field: "feed", value: { item: "comment", verb: "add", comment_id: "FC1", post_id: "123_456", parent_id: "123_456", message: "Details?", from: { id: "U3", name: "Sam Lee" } } }] }],
+  });
+  await runWorker(new Request("https://bot/webhook", { method: "POST", body: raw, headers: { "x-hub-signature-256": sign(raw) } }));
+  assert.ok(calls.find((c) => c.url.includes("/FC1/comments")));
+  assert.ok(calls.find((c) => c.url.includes("/PAGE1/messages") && JSON.parse(c.body).recipient.comment_id === "FC1"));
+});
+
+test("own comments, echoes and duplicates are not answered; human reply pauses bot", async () => {
+  const calls = installFetch(HOT);
+  const kv = kvMock();
+  const deps = {
+    client: { beta: { messages: { create: async () => claudeReply(HOT) } } },
+    fetchFn: globalThis.fetch,
+    kv,
+    graph: { sendDm: async () => calls.push({ url: "sendDm" }), privateReply: async () => {}, publicReply: async () => {}, profile: async () => ({}) },
+    loadListings: async () => parseCsv(CSV),
+    log: () => {},
+  };
+  assert.equal(parseWebhook({ object: "instagram", entry: [{ changes: [{ field: "comments", value: { id: "C", text: "x", from: { id: "IG1" }, media: { id: "1" } } }] }] }, ["IG1"]).length, 0);
+
+  const dm = { kind: "dm", platform: "instagram", user_id: "U9", text: "hi", mid: "m9" };
+  assert.ok((await processEvent(dm, ENV, deps)).sent.includes("dm"));
+  assert.equal((await processEvent(dm, ENV, deps)).skipped, "duplicate");
+
+  await processEvent({ kind: "echo", platform: "instagram", user_id: "U9", app_id: "" }, ENV, deps); // human replied from inbox
+  assert.equal((await processEvent({ ...dm, mid: "m10" }, ENV, deps)).skipped, "human_takeover");
+
+  await processEvent({ kind: "echo", platform: "instagram", user_id: "U8", app_id: "APP1" }, ENV, deps); // bot's own echo
+  assert.ok((await processEvent({ ...dm, user_id: "U8", mid: "m11" }, ENV, deps)).sent.includes("dm"));
+});
+
+test("Claude failure falls back to a safe holding reply and alerts", async () => {
+  installFetch(HOT);
+  const sent = [];
+  const deps = {
+    client: { beta: { messages: { create: async () => { throw new Error("boom"); } } } },
+    fetchFn: async (u) => { sent.push(String(u)); return new Response("{}"); },
+    kv: null,
+    graph: { sendDm: async (_, t) => sent.push(t), privateReply: async () => {}, publicReply: async () => {}, profile: async () => ({}) },
+    loadListings: async () => [],
+    log: () => {},
+  };
+  const r = await processEvent({ kind: "dm", platform: "facebook", user_id: "U5", text: "hello", mid: "" }, ENV, deps);
+  assert.equal(r.result.needs_human, true);
+  assert.ok(sent.some((s) => /get back to you/.test(s)));
+  assert.ok(sent.includes("https://api.resend.com/emails"));
+});
+
+test("link-in-bio page renders website, booking, active listings only, escapes HTML", async () => {
+  installFetch(HOT);
+  const res = await runWorker(new Request("https://bot/"), { ...ENV, TAGLINE: "<script>x</script>" });
+  const html = await res.text();
+  assert.match(html, /href="https:\/\/delanacollection\.com"/);
+  assert.match(html, /calendly\.com\/example\/showing/);
+  assert.match(html, /12 Oak St/);
+  assert.doesNotMatch(html, /9 Elm Ave/); // pending hidden
+  assert.doesNotMatch(html, /<script>x<\/script>/);
+  assert.match(html, /Equal Housing Opportunity/);
+});
+
+const REG = { name: "Ann Buyer", email: "ann@example.com", phone: "303-555-0199", role: "Buying", timeframe: "3–6 months", question: "How much home can I afford?", guide: "0" };
+
+test("registration -> FUB + email, returns guide download link", async () => {
+  const calls = installFetch(HOT);
+  const ok = await runWorker(new Request("https://bot/lead", { method: "POST", body: JSON.stringify(REG) }));
+  assert.equal(ok.status, 200);
+  assert.equal((await ok.json()).download_url, "https://files.example/castle-rock.pdf");
+  const fub = JSON.parse(calls.find((c) => c.url.startsWith("https://api.followupboss.com/")).body);
+  assert.equal(fub.source, "Instagram Link in Bio");
+  assert.equal(fub.type, "Registration");
+  assert.equal(fub.message, "How much home can I afford?");
+  assert.ok(fub.person.tags.includes("Guide: Castle Rock"));
+  assert.ok(fub.person.tags.includes("Timeframe: 3–6 months"));
+  assert.equal(fub.person.phones[0].value, "303-555-0199");
+  const mail = JSON.parse(calls.find((c) => c.url.startsWith("https://api.resend.com/")).body);
+  assert.match(mail.subject, /Castle Rock guide/);
+  assert.match(mail.text, /Timeframe: 3–6 months/);
+});
+
+test("registration validation", () => {
+  assert.ok(parseLead(REG, DEFAULT_GUIDES).lead);
+  assert.equal(parseLead({ ...REG, company: "x" }).error, "invalid");
+  assert.match(parseLead({ ...REG, phone: "" }).error, /phone/);
+  assert.match(parseLead({ ...REG, email: "nope" }).error, /email/);
+  assert.match(parseLead({ ...REG, role: "Hacker" }).error, /buyer/);
+  assert.match(parseLead({ ...REG, timeframe: "" }).error, /timeframe/);
+  assert.match(parseLead({ ...REG, question: "x" }).error, /question/);
+});
+
+test("guide keyword matching", () => {
+  const g = JSON.parse(ENV.GUIDES);
+  assert.equal(guideForText(g, "CASTLE ROCK please!"), 0);
+  assert.equal(guideForText(g, "castle pines"), 1);
+  assert.equal(guideForText(g, "love this kitchen"), -1);
+  assert.equal(guideForText(g, "castlerocky"), -1);
+});
+
+test("comment 'Castle Rock' -> DM with gated guide link + public reply, no AI call", async () => {
+  const calls = installFetch(HOT);
+  const raw = JSON.stringify({
+    object: "instagram",
+    entry: [{ id: "IG1", changes: [{ field: "comments", value: { id: "C7", text: "Castle Rock", from: { id: "U7", username: "mover" }, media: { id: "555" } } }] }],
+  });
+  await runWorker(new Request("https://bot/webhook", { method: "POST", body: raw, headers: { "x-hub-signature-256": sign(raw) } }));
+  assert.equal(calls.filter((c) => c.url.startsWith("https://api.anthropic.com/")).length, 0);
+  const dm = JSON.parse(calls.find((c) => c.url.includes("/PAGE1/messages")).body);
+  assert.deepEqual(dm.recipient, { comment_id: "C7" });
+  assert.match(dm.message.text, /https:\/\/links\.example\/\?guide=0/);
+  assert.ok(calls.find((c) => c.url.includes("/C7/replies")));
+});
+
+test("link page has blog, Lana Life, guides; ?guide opens form", async () => {
+  installFetch(HOT);
+  const html = await (await runWorker(new Request("https://bot/?guide=0"))).text();
+  assert.match(html, /The Homeowner Blog/);
+  assert.match(html, /Lana Life Design/);
+  assert.match(html, /Castle Rock Living Guide/);
+  assert.match(html, /How much home can I afford\?/);
+  assert.doesNotMatch(html, /castle-rock\.pdf/); // download URL never exposed before registration
+});
+
+test("FUB event for DM without contact info still tags IG handle", () => {
+  const ev = buildFubEvent({}, { channel: "instagram_dm", first_name: "Jo", ig_username: "jo1", message: "hi" }, { ...HOT, contact: { name: "", phone: "", email: "" } }, null);
+  assert.equal(ev.person.firstName, "Jo");
+  assert.ok(ev.person.tags.includes("IG @jo1"));
+  assert.equal(ev.person.emails, undefined);
+});

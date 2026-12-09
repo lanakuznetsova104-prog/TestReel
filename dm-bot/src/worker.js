@@ -1,0 +1,253 @@
+// Cloudflare Worker entry point. Meta (Instagram + Facebook) webhooks post here.
+import Anthropic from "@anthropic-ai/sdk";
+import { handleMessage, parseCsv } from "./core.js";
+import { verifySignature, parseWebhook, graphClient } from "./meta.js";
+import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, DEFAULT_GUIDES } from "./linkpage.js";
+import { sendToFub, sendAlert } from "./core.js";
+
+let listingsCache = { at: 0, data: [] };
+
+export function config(env) {
+  return {
+    agentName: env.AGENT_NAME || "the agent",
+    brokerage: env.BROKERAGE || "",
+    bookingUrl: env.BOOKING_URL || "",
+    websiteUrl: env.WEBSITE_URL || "https://delanacollection.com",
+    searchUrl: env.SEARCH_URL || "",
+    homeValueUrl: env.HOME_VALUE_URL || "",
+    photoUrl: env.PHOTO_URL || "",
+    tagline: env.TAGLINE || "",
+    license: env.LICENSE_NUMBER || "",
+    brandColor: env.BRAND_COLOR || "",
+    leadMagnets: env.LEAD_MAGNETS ? JSON.parse(env.LEAD_MAGNETS) : [],
+    guides: env.GUIDES ? JSON.parse(env.GUIDES) : DEFAULT_GUIDES,
+    publicUrl: (env.PUBLIC_URL || "").replace(/\/$/, ""),
+    blogUrl: env.BLOG_URL || "",
+    lifeUrl: env.LIFE_URL || "",
+    lifeLabel: env.LIFE_LABEL || "Lana Life",
+    lifeSub: env.LIFE_SUB || "Lana Life Design",
+    model: env.CLAUDE_MODEL || "claude-opus-5-5",
+    effort: env.CLAUDE_EFFORT || "low",
+    timeoutMs: Number(env.REPLY_TIMEOUT_MS || 20000),
+    fubApiKey: env.FUB_API_KEY || "",
+    resendApiKey: env.RESEND_API_KEY || "",
+    alertEmail: env.ALERT_EMAIL || "",
+    alertFrom: env.ALERT_FROM || "Listing DM Bot <onboarding@resend.dev>",
+    humanPauseHours: Number(env.HUMAN_PAUSE_HOURS || 12),
+    botPaused: env.BOT_PAUSED === "true",
+  };
+}
+
+async function loadListings(env, fetchFn) {
+  if (!env.LISTINGS_CSV_URL) return [];
+  if (Date.now() - listingsCache.at < 5 * 60 * 1000) return listingsCache.data;
+  const res = await fetchFn(env.LISTINGS_CSV_URL);
+  if (!res.ok) throw new Error(`listings ${res.status}`);
+  listingsCache = { at: Date.now(), data: parseCsv(await res.text()) };
+  return listingsCache.data;
+}
+
+// Which listing a post/comment is about: the sheet's post_ids column, else a keyword in the comment.
+export function listingForComment(listings, mediaId, text) {
+  const byPost = listings.find((l) =>
+    (l.post_ids || "").split(/[\s,]+/).filter(Boolean).includes(String(mediaId))
+  );
+  if (byPost) return byPost.keyword || "";
+  const words = String(text || "").toLowerCase();
+  const byWord = listings.find((l) => l.keyword && new RegExp(`\\b${escapeRe(l.keyword.toLowerCase())}\\b`).test(words));
+  return byWord ? byWord.keyword : "";
+}
+// "Comment CASTLE ROCK" style triggers. Each guide has comma-separated keywords
+// (defaults to its area name). Matches whole words, case-insensitive.
+export function guideForText(guides, text) {
+  const t = " " + String(text || "").toLowerCase().replace(/[^a-z0-9]+/g, " ") + " ";
+  return (
+    guides.findIndex((g) =>
+      String(g.keywords || g.area || "")
+        .split(",")
+        .map((k) => k.trim().toLowerCase().replace(/[^a-z0-9]+/g, " "))
+        .filter(Boolean)
+        .some((k) => t.includes(" " + k + " "))
+    )
+  );
+}
+
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export async function processEvent(ev, env, deps) {
+  const cfg = config(env);
+  const { kv, graph, log } = deps;
+
+  // A person on your team replied from the inbox: pause the bot for that conversation.
+  if (ev.kind === "echo") {
+    if (kv && ev.app_id !== String(env.META_APP_ID || "")) {
+      await kv.put(`pause:${ev.user_id}`, "1", { expirationTtl: cfg.humanPauseHours * 3600 });
+    }
+    return { skipped: "echo" };
+  }
+  if (cfg.botPaused) return { skipped: "bot_paused" };
+
+  const dedupeKey = `seen:${ev.mid || ev.comment_id}`;
+  if (kv && (ev.mid || ev.comment_id)) {
+    if (await kv.get(dedupeKey)) return { skipped: "duplicate" };
+    await kv.put(dedupeKey, "1", { expirationTtl: 3 * 86400 });
+  }
+  if (kv && (await kv.get(`pause:${ev.user_id}`))) return { skipped: "human_takeover" };
+
+  // Guide keyword: send the gated registration link right away, no AI needed.
+  const gi = guideForText(cfg.guides, ev.text);
+  if (gi >= 0 && cfg.publicUrl) {
+    const g = cfg.guides[gi];
+    const link = `${cfg.publicUrl}/?guide=${gi}`;
+    const text = `Here's your free ${g.title}! 🏡 Grab it here: ${link}${cfg.websiteUrl ? ` More homes and local info at ${cfg.websiteUrl}` : ""}`;
+    const sent = [];
+    try {
+      if (ev.kind === "dm") {
+        await graph.sendDm(ev.user_id, text);
+        sent.push("dm");
+      } else {
+        await graph.privateReply(ev.comment_id, text);
+        sent.push("private_reply");
+        await graph.publicReply(ev.platform, ev.comment_id, "Sent! Check your DMs 📩");
+        sent.push("public_reply");
+      }
+    } catch (e) {
+      log("send_failed", e.message);
+    }
+    return { guide: g.area, sent };
+  }
+
+  const listings = await deps.loadListings().catch((e) => {
+    log("listings_load_failed", e.message);
+    return [];
+  });
+
+  let first_name = "", last_name = "", ig_username = ev.username || "";
+  if (ev.kind === "dm") {
+    const p = await graph.profile(ev.user_id, ev.platform);
+    if (ev.platform === "instagram") {
+      [first_name, ...last_name] = String(p.name || "").split(" ");
+      last_name = last_name.join(" ");
+      ig_username = p.username || "";
+    } else {
+      first_name = p.first_name || "";
+      last_name = p.last_name || "";
+    }
+  } else if (ev.name) {
+    [first_name, ...last_name] = ev.name.split(" ");
+    last_name = last_name.join(" ");
+  }
+
+  const input = {
+    subscriber_id: ev.user_id,
+    channel: `${ev.platform}_${ev.kind === "dm" ? "dm" : "comment"}`,
+    first_name,
+    last_name,
+    ig_username,
+    message: ev.text,
+    listing_keyword: ev.kind === "comment" ? listingForComment(listings, ev.media_id, ev.text) : "",
+  };
+
+  const result = await handleMessage(input, cfg, {
+    client: deps.client,
+    fetchFn: deps.fetchFn,
+    kv,
+    loadListings: async () => listings,
+    log,
+  });
+
+  if (result.intent === "spam" && !result.reply) return { result, sent: [] };
+
+  const sent = [];
+  try {
+    if (ev.kind === "dm") {
+      if (result.reply) {
+        await graph.sendDm(ev.user_id, result.reply);
+        sent.push("dm");
+      }
+    } else {
+      if (result.reply) {
+        await graph.privateReply(ev.comment_id, result.reply);
+        sent.push("private_reply");
+      }
+      if (result.public_comment_reply) {
+        await graph.publicReply(ev.platform, ev.comment_id, result.public_comment_reply);
+        sent.push("public_reply");
+      }
+    }
+  } catch (e) {
+    log("send_failed", e.message);
+  }
+  return { result, sent };
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+
+    if (request.method === "GET" && url.pathname === "/health") return Response.json({ ok: true });
+
+    // Link-in-bio page.
+    if (request.method === "GET" && url.pathname === "/") {
+      const listings = await loadListings(env, fetch).catch(() => []);
+      return new Response(renderLinkPage(config(env), listings), {
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+      });
+    }
+
+    // Registration form on the link-in-bio page.
+    if (request.method === "POST" && url.pathname === "/lead") {
+      const cfg = config(env);
+      const { lead, error } = parseLead(await request.json().catch(() => null), cfg.guides);
+      if (!lead) return Response.json({ error }, { status: 400 });
+      ctx.waitUntil(
+        (async () => {
+          if (cfg.fubApiKey) await sendToFub(fetch, cfg, buildFubLeadEvent(lead)).catch((e) => console.log("fub_failed", e.message));
+          if (cfg.resendApiKey && cfg.alertEmail)
+            await sendAlert(fetch, cfg, {
+              subject: `New registration: ${lead.name}${lead.guide ? ` (${lead.guide.area} guide)` : ""}`,
+              text: leadSummary(lead),
+            }).catch((e) => console.log("alert_failed", e.message));
+        })()
+      );
+      return Response.json({ ok: true, download_url: lead.guide && /^https:\/\//.test(lead.guide.url || "") ? lead.guide.url : "" });
+    }
+
+    // Meta webhook verification handshake.
+    if (request.method === "GET" && url.pathname === "/webhook") {
+      const ok =
+        url.searchParams.get("hub.mode") === "subscribe" &&
+        url.searchParams.get("hub.verify_token") === env.META_VERIFY_TOKEN;
+      return ok ? new Response(url.searchParams.get("hub.challenge")) : new Response("Forbidden", { status: 403 });
+    }
+
+    if (request.method === "POST" && url.pathname === "/webhook") {
+      const raw = await request.text();
+      if (!(await verifySignature(env.META_APP_SECRET, raw, request.headers.get("x-hub-signature-256")))) {
+        return new Response("Bad signature", { status: 401 });
+      }
+      let body;
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        return new Response("Bad JSON", { status: 400 });
+      }
+      const events = parseWebhook(body, [env.META_PAGE_ID, env.META_IG_USER_ID]);
+      const deps = {
+        client: new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, maxRetries: 1 }),
+        fetchFn: fetch,
+        kv: env.BOT_KV || null,
+        graph: graphClient({ fetchFn: fetch, token: env.META_PAGE_TOKEN, pageId: env.META_PAGE_ID, version: env.META_GRAPH_VERSION }),
+        loadListings: () => loadListings(env, fetch),
+        log: (...a) => console.log(...a),
+      };
+      // Acknowledge Meta immediately; do the work in the background.
+      ctx.waitUntil(
+        Promise.all(events.map((ev) => processEvent(ev, env, deps).catch((e) => console.log("event_failed", e.message))))
+      );
+      return new Response("EVENT_RECEIVED");
+    }
+
+    return new Response("Not found", { status: 404 });
+  },
+};

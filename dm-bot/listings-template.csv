@@ -1,0 +1,3 @@
+keyword,address,city,state,zip,price,beds,baths,sqft,status,open_house,listing_url,photo_url,post_ids,mls_number,hoa,year_built,garage,highlights,show_on_link_page
+EXAMPLE1,123 Example Ln,Castle Rock,CO,80104,"$725,000",4,3,2850,Active,Sat 11am-1pm,https://delanacollection.com/listings/example-1,,,,$85/mo,2016,3-car,"Mountain views, finished basement, walk to trail",yes
+EXAMPLE2,45 Sample Ct,Castle Pines,CO,80108,"$1,150,000",5,4,4100,Coming Soon,,https://delanacollection.com/listings/example-2,,,,$120/mo,2019,3-car,"Golf course lot, main-floor primary",yes
