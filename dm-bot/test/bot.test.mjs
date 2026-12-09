@@ -444,6 +444,11 @@ test("reviews: default real reviews with stars, editable, unsafe input dropped",
   assert.match(html, /&lt;b&gt;Great&lt;\/b&gt;/);
   assert.doesNotMatch(html, /Ralph C\./);
   assert.doesNotMatch(html, /Read all reviews on Google/);
+  const withPhoto = sanitizeSite({ reviews: [{ quote: "Lovely", name: "Ann B.", img: "/media/123e4567-e89b-12d3-a456-426614174000" }, { quote: "Bad photo", img: "javascript:x" }] }, defaultSite(cfg));
+  assert.equal(withPhoto.reviews[1].img, "");
+  html = renderLinkPage(cfg, [], withPhoto);
+  assert.match(html, /class="slide review has-photo">\s*<img class="home" src="\/media\/123e4567/);
+  assert.equal((html.match(/has-photo"/g) || []).length, 1);
   html = renderLinkPage(cfg, [], sanitizeSite({ sections: { reviews: false } }, defaultSite(cfg)));
   assert.doesNotMatch(html, /id="reviews"/);
 });

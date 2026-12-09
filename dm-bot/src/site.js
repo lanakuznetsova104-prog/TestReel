@@ -202,7 +202,7 @@ export function sanitizeSite(input, defaults) {
     videosTitle: clip(i.videosTitle ?? d.videosTitle, 60),
     reviews: (Array.isArray(i.reviews) ? i.reviews : d.reviews)
       .slice(0, MAX_REVIEWS)
-      .map((r) => ({ quote: clip(r?.quote, 600), name: clip(r?.name, 60), stars: Math.min(5, Math.max(1, Math.round(Number(r?.stars) || 5))) }))
+      .map((r) => ({ quote: clip(r?.quote, 600), name: clip(r?.name, 60), img: safeImg(r?.img), stars: Math.min(5, Math.max(1, Math.round(Number(r?.stars) || 5))) }))
       .filter((r) => r.quote),
     reviewsTitle: clip(i.reviewsTitle ?? d.reviewsTitle, 60),
     reviewsUrl: safeHttps(i.reviewsUrl ?? d.reviewsUrl),
@@ -243,7 +243,7 @@ export async function loadSite(kv, cfg) {
 }
 
 const mediaIds = (site) =>
-  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image)]
+  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image), ...(site.reviews || []).map((r) => r.img)]
     .map((u) => /^\/media\/([a-f0-9-]{36})$/.exec(u || "")?.[1])
     .filter(Boolean);
 
@@ -469,7 +469,7 @@ function renderAdmin(cfg) {
 
   <section class="card">
     <h2>Reviews</h2>
-    <p class="hint">Shown near the bottom of your page with gold stars. Copy your best Google reviews here, word for word. Use first name and last initial.</p>
+    <p class="hint">Shown near the bottom of your page with gold stars. Copy your best Google reviews here, word for word. Use first name and last initial. Optional: tap the circle to add a photo of the home they bought (with their OK; no addresses).</p>
     <label for="reviewsTitle">Section title</label><input type="text" id="reviewsTitle" data-f="reviewsTitle" maxlength="60">
     <label for="reviewsUrl">"Read all reviews on Google" link</label><input type="text" id="reviewsUrl" data-f="reviewsUrl" maxlength="500" placeholder="https://g.page/...">
     <div id="reviews" style="margin-top:14px"></div>
@@ -638,10 +638,14 @@ function renderAdmin(cfg) {
       const st = el("select", {}, [5, 4, 3, 2, 1].map((k) => el("option", { value: String(k), textContent: "\u2605".repeat(k) })));
       st.value = String(r.stars || 5); st.onchange = () => { r.stars = Number(st.value); mark(); };
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.reviews.length) return; [site.reviews[i], site.reviews[j]] = [site.reviews[j], site.reviews[i]]; mark(); render(); };
-      rv.append(el("div", { className: "row" }, [el("label", { textContent: "Review" }), q, el("label", { textContent: "Name" }), n, el("label", { textContent: "Stars" }), st,
+      const box = el("div", { className: "box", textContent: "Tap to add their home (optional)" }); paint(box, r.img);
+      const fr = el("div", { className: "frame round" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
+      fr.onclick = () => choose(fr, false, (u) => { r.img = u; });
+      rv.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Review" }), q, el("label", { textContent: "Name" }), n, el("label", { textContent: "Stars" }), st,
         el("div", { className: "tools" }, [
           el("button", { type: "button", className: "small", textContent: "\u2191", onclick: () => move(-1) }),
           el("button", { type: "button", className: "small", textContent: "\u2193", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: "Remove photo", onclick: () => { r.img = ""; mark(); render(); } }),
           el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { site.reviews.splice(i, 1); mark(); render(); } }),
         ])]));
     });
@@ -674,7 +678,7 @@ function renderAdmin(cfg) {
   }
 
   $("#addVideo").onclick = () => { if (site.videos.length >= 8) return alert("Up to 8 videos."); site.videos.push({ url: "", caption: "" }); mark(); render(); };
-  $("#addReview").onclick = () => { if (site.reviews.length >= 12) return alert("Up to 12 reviews."); site.reviews.push({ quote: "", name: "", stars: 5 }); mark(); render(); };
+  $("#addReview").onclick = () => { if (site.reviews.length >= 12) return alert("Up to 12 reviews."); site.reviews.push({ quote: "", name: "", stars: 5, img: "" }); mark(); render(); };
   $("#addGuide").onclick = () => { if (site.guides.length >= 30) return alert("Up to 30 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "", category: "area" }); mark(); render(); };
   $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
   $("#addPhoto").onclick = () => {

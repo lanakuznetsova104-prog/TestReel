@@ -261,6 +261,12 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .slide.review { flex-basis:86%; border-top:2px solid var(--accent); padding:30px 24px 24px; text-align:center; justify-content:center; min-height:250px; margin:0; }
   .stars { color:var(--accent); font-size:1.15rem; letter-spacing:.18em; margin-bottom:10px; }
   .stars .off { color:var(--line); }
+  .slide.review.has-photo { flex-direction:row; align-items:center; gap:16px; padding:26px 18px; }
+  .review .home { flex:0 0 104px; width:104px; height:104px; border-radius:50%; object-fit:cover; border:3px solid var(--paper); box-shadow:0 0 0 2px var(--accent); }
+  .review .txt { flex:1; min-width:0; }
+  .has-photo .stars { font-size:1rem; letter-spacing:.12em; margin-bottom:8px; }
+  .has-photo blockquote { font-size:1.08rem; }
+  @media (max-width:340px) { .slide.review.has-photo { flex-direction:column; } }
   section[aria-labelledby="reviews"] .dots { margin-bottom:18px; }
   .review blockquote { margin:0; font:italic 400 1.18rem/1.45 var(--serif); color:var(--ink); }
   .review blockquote::before { content:"\\201C"; } .review blockquote::after { content:"\\201D"; }
@@ -341,10 +347,12 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <h2 id="reviews">${esc(site.reviewsTitle || "See What Others Are Saying")}</h2>
     <p class="section-sub">Real words from real clients</p>
     <div class="carousel">
-      <div class="track" aria-roledescription="carousel" aria-label="Client reviews">${site.reviews.map((r) => `<figure class="slide review">
+      <div class="track" aria-roledescription="carousel" aria-label="Client reviews">${site.reviews.map((r) => `<figure class="slide review${imgUrl(r.img) ? " has-photo" : ""}">
+      ${imgUrl(r.img) ? `<img class="home" src="${esc(imgUrl(r.img))}" alt="" loading="lazy"><div class="txt">` : ""}
       <div class="stars" role="img" aria-label="${Number(r.stars) || 5} out of 5 stars">${"\u2605".repeat(Number(r.stars) || 5)}<span class="off">${"\u2605".repeat(5 - (Number(r.stars) || 5))}</span></div>
       <blockquote>${esc(r.quote)}</blockquote>
       ${r.name ? `<figcaption>${esc(r.name)}<span>Google review</span></figcaption>` : ""}
+      ${imgUrl(r.img) ? "</div>" : ""}
     </figure>`).join("")}</div>
       ${site.reviews.length > 1 ? `<button type="button" class="arrow prev" aria-label="Previous review" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next review" data-dir="1">&#8250;</button>` : ""}
     </div>
