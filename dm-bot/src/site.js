@@ -794,9 +794,9 @@ function renderAdmin(cfg) {
 
     const gd = $("#guides"); gd.innerHTML = "";
     site.guides.forEach((g, i) => {
-      const box = el("div", { className: "box", textContent: "Tap to add a cover photo" }); paint(box, g.image);
+      const box = el("div", { className: "box", textContent: "Tap to add a photo behind the city name" }); paint(box, g.image);
       const fr = el("div", { className: "frame" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
-      fr.onclick = () => choose(fr, false, (u) => { g.image = u; }, 4 / 5);
+      fr.onclick = () => choose(fr, false, (u) => { g.image = u; }, 4 / 3);
       const f = (k, lbl, ph) => { const x = el(k === "blurb" ? "textarea" : "input", { value: g[k] || "", placeholder: ph || "" }); if (k !== "blurb") x.type = "text"; x.oninput = () => { g[k] = x.value; mark(); }; return [el("label", { textContent: lbl }), x]; };
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.guides.length) return; [site.guides[i], site.guides[j]] = [site.guides[j], site.guides[i]]; mark(); render(); };
       const cat = el("select", {}, [el("option", { value: "area", textContent: "Local guides carousel" }), el("option", { value: "newbuild", textContent: "New construction carousel" }), el("option", { value: "relocation", textContent: "Moving to / from Colorado carousel" })]);
@@ -816,7 +816,7 @@ function renderAdmin(cfg) {
         el("div", { className: "tools" }, [
           el("button", { type: "button", className: "small", textContent: "←", onclick: () => move(-1) }),
           el("button", { type: "button", className: "small", textContent: "→", onclick: () => move(1) }), el("span", { className: "sp" }),
-          el("button", { type: "button", className: "small", textContent: "Crop", onclick: () => recrop(fr, g.image, 4 / 5, false, (u) => { g.image = u; }) }),
+          el("button", { type: "button", className: "small", textContent: "Crop", onclick: () => recrop(fr, g.image, 4 / 3, false, (u) => { g.image = u; }) }),
           el("button", { type: "button", className: "small", textContent: "Remove photo", onclick: () => { g.image = ""; mark(); render(); } }),
           el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { if (confirm("Delete this guide?")) { site.guides.splice(i, 1); mark(); render(); } } }),
         ])]));

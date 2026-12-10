@@ -103,8 +103,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     const learn = safeUrl(g.learnUrl) || safeUrl(cfg.websiteUrl);
     const img = imgUrl(g.image);
     return `<article class="slide" aria-roledescription="slide" aria-label="${esc(g.area)}">
-        <div class="slide-media${img ? "" : " plain"}">
-          ${img ? `<img src="${esc(img)}" alt="${esc(g.area)}" loading="lazy">` : ""}
+        <div class="slide-media plain${img ? " photo" : ""}">
+          ${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}
           <span class="slide-area">${esc(g.area)}</span>
         </div>
         <div class="slide-body">
@@ -135,7 +135,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <div class="pair">${list.map((g) => {
       const img = imgUrl(g.image);
       return `<article class="pcard">
-        <div class="pmedia${img ? "" : " plain"}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<span>${esc(g.area)}</span></div>
+        <div class="pmedia plain${img ? " photo" : ""}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<span>${esc(g.area)}</span></div>
         <div class="pbody">
           ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
           ${/out of colorado/i.test(g.area) ? `<button type="button" class="ref-link" data-referral>Request a trusted agent in your new state &rarr;</button>` : ""}
@@ -262,7 +262,13 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .slide-media.plain { aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), var(--ink); }
   .slide-media.plain::before { content:""; position:absolute; inset:14px; border:1px solid var(--accent); opacity:.6; }
   .slide-area { position:absolute; left:20px; right:20px; bottom:16px; z-index:1; color:#fff; font:600 1.9rem/1.1 var(--serif); letter-spacing:.01em; }
-  .slide-media.plain .slide-area { position:static; text-align:center; font-size:1.85rem; padding:0 36px; }
+  /* A cover photo sits behind a navy haze; the city name stays big, centered and framed. */
+  .slide-media.photo img, .pmedia.photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .slide-media.photo::after, .pmedia.plain.photo::after { content:""; display:block; position:absolute; inset:0; z-index:0;
+    background:linear-gradient(rgba(0,30,66,.52), rgba(0,24,54,.66)); -webkit-backdrop-filter:blur(1.5px); backdrop-filter:blur(1.5px); }
+  .slide-media.plain::before, .pmedia.plain::before { z-index:1; }
+  .slide-media.photo .slide-area, .pmedia.photo span { text-shadow:0 2px 14px rgba(0,10,30,.55); }
+  .slide-media.plain .slide-area { position:relative; z-index:2; text-align:center; font-size:1.85rem; padding:0 36px; }
   .slide-body { padding:20px 20px 22px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:12px; flex:1; }
   .slide-body h3 { font:600 1.35rem/1.25 var(--serif); margin:0; color:var(--ink); }
   .slide-body p { color:var(--muted); margin:0; font-size:.93rem; }
@@ -302,7 +308,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .pmedia.plain { align-items:center; justify-content:center; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), var(--ink); }
   .pmedia.plain::before { content:""; position:absolute; inset:10px; border:1px solid var(--accent); opacity:.6; }
   .pmedia.plain::after { display:none; }
-  .pmedia span { position:relative; z-index:1; color:#fff; font:600 1.3rem/1.15 var(--serif); padding:14px; text-align:center; width:100%; }
+  .pmedia span { position:relative; z-index:2; color:#fff; font:600 1.3rem/1.15 var(--serif); padding:14px; text-align:center; width:100%; }
   .pbody { padding:14px 12px 16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; flex:1; }
   .pbody p { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
   .pbody .solid.slim { width:100%; padding:11px 8px; }
