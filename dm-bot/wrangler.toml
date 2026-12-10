@@ -3,6 +3,14 @@ main = "src/worker.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Lives in the lana@thelanacollection.com Cloudflare login, on the domain thelanacollection.net.
+# (The free workers.dev address is off: browsers rejected its certificate.)
+workers_dev = false
+routes = [
+  { pattern = "thelanacollection.net", custom_domain = true },
+  { pattern = "www.thelanacollection.net", custom_domain = true },
+]
+
 # Photos and logo (public/img) are kept out of git because the GitHub repo is public.
 # They live in BOT_KV under "asset:img/<file>" and the worker serves them at /img/<file>.
 # Upload / refresh them with:  npm run upload-img
@@ -11,7 +19,7 @@ compatibility_flags = ["nodejs_compat"]
 # Create with: npx wrangler kv namespace create BOT_KV   (paste the id below)
 [[kv_namespaces]]
 binding = "BOT_KV"
-id = "547de314d9cb44cfab886e4d3d9c8b9c"
+id = "ea223020200645b6a296acac548c2f4d"
 
 [vars]
 AGENT_NAME = "Lana Kuznetsova"
@@ -40,7 +48,7 @@ INSTAGRAM_URL = "https://www.instagram.com/thelanacollection"
 FACEBOOK_URL = ""
 YOUTUBE_URL = ""
 PINTEREST_URL = ""
-PUBLIC_URL = "https://lana-links.lanakuznetsova104.workers.dev"   # change to https://links.thelanacollection.com once connected
+PUBLIC_URL = "https://thelanacollection.net"
 LISTINGS_CSV_URL = ""    # Google Sheet > File > Share > Publish to web > CSV
 ALERT_EMAIL = ""
 META_PAGE_ID = ""
