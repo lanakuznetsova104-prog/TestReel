@@ -409,7 +409,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   ${S.reviews && (site.reviews || []).length ? `<section aria-labelledby="reviews">
     <h2 id="reviews">${esc(site.reviewsTitle || "See What Others Are Saying")}</h2>
     <p class="section-sub">Real words from real clients</p>
-    <div class="carousel">
+    <div class="carousel" data-step="1">
       <div class="track" aria-roledescription="carousel" aria-label="Client reviews">${site.reviews.map((r) => `<figure class="slide review${imgUrl(r.img) ? " has-photo" : ""}">
       ${imgUrl(r.img) ? `<img class="home" src="${esc(imgUrl(r.img))}" alt="" loading="lazy"><div class="txt">` : ""}
       <div class="stars" role="img" aria-label="${Number(r.stars) || 5} out of 5 stars">${"\u2605".repeat(Number(r.stars) || 5)}<span class="off">${"\u2605".repeat(5 - (Number(r.stars) || 5))}</span></div>
@@ -541,18 +541,41 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     // Auto-slide every few seconds while the carousel is on screen; loops back to the start.
     // A swipe or tap pauses it; it picks up again a few seconds after the visitor lets go.
     if (slides.length < 2) return;
-    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let visible = false, pausedUntil = 0, holding = false;
-    const pause = () => { pausedUntil = Date.now() + 7000; };
-    ["pointerdown", "touchstart"].forEach((ev) => car.addEventListener(ev, () => { holding = true; pause(); }, { passive: true }));
-    ["pointerup", "pointercancel", "touchend", "touchcancel"].forEach((ev) => car.addEventListener(ev, () => { holding = false; pause(); }, { passive: true }));
-    ["wheel", "keydown"].forEach((ev) => car.addEventListener(ev, pause, { passive: true }));
+    let visible = false, pausedUntil = 0, holding = false, hovering = false;
+    const pause = (ms) => { pausedUntil = Math.max(pausedUntil, Date.now() + ms); };
+    ["pointerdown", "touchstart"].forEach((ev) => car.addEventListener(ev, () => { holding = true; }, { passive: true }));
+    ["pointerup", "pointercancel", "touchend", "touchcancel"].forEach((ev) => car.addEventListener(ev, () => { holding = false; pause(6000); }, { passive: true }));
+    ["wheel", "keydown", "click"].forEach((ev) => car.addEventListener(ev, () => pause(6000), { passive: true }));
+    car.addEventListener("pointerenter", (e) => { if (e.pointerType === "mouse") hovering = true; });
+    car.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") hovering = false; });
     new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.3 }).observe(car);
-    setInterval(() => {
-      if (holding || Date.now() < pausedUntil || !visible || document.hidden) return;
-      const c = current(), behavior = calm ? "auto" : "smooth";
-      if (c >= slides.length - 1) track.scrollTo({ left: 0, behavior }); else { const el = slides[c + 1]; track.scrollBy({ left: mid(el), behavior }); }
-    }, 3500);
+    const idle = () => !holding && !hovering && Date.now() >= pausedUntil && visible && !document.hidden;
+    if (car.dataset.step) {
+      // Reviews: step one card every few seconds (people are reading).
+      setInterval(() => {
+        if (!idle()) return;
+        const c = current();
+        if (c >= slides.length - 1) track.scrollTo({ left: 0 }); else track.scrollBy({ left: mid(slides[c + 1]), behavior: "smooth" });
+      }, 4500);
+      return;
+    }
+    // Guides and gallery: drift slowly and continuously; stop while a mouse hovers or a finger touches.
+    const SPEED = 24; // pixels per second
+    let pos = null, last = 0, drifting = false, endWait = 0;
+    const setDrift = (on) => { if (on === drifting) return; drifting = on; track.style.scrollSnapType = on ? "none" : ""; if (on) pos = track.scrollLeft; };
+    const frame = (t) => {
+      const dt = last ? Math.min(t - last, 100) : 0; last = t;
+      if (idle()) {
+        setDrift(true);
+        const max = track.scrollWidth - track.clientWidth;
+        if (pos >= max - 1) {
+          if (!endWait) endWait = t + 1500;
+          else if (t >= endWait) { endWait = 0; pos = 0; track.scrollTo({ left: 0, behavior: "smooth" }); pause(1200); }
+        } else { pos = Math.min(max, pos + (SPEED * dt) / 1000); track.scrollLeft = pos; }
+      } else setDrift(false);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   });
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
   const q = form.elements.question, otherWrap = document.getElementById("other-wrap");
