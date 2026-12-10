@@ -18,7 +18,8 @@ id = "REPLACE_WITH_KV_ID"
 AGENT_NAME = "Lana Kuznetsova"
 BRAND_NAME = "The Lana Collection"
 FIRST_NAME = "Lana"
-TAGLINE = "South Denver Real Estate · Castle Rock · Castle Pines"
+TAGLINE = "Global Real Estate Advisor · South Denver & Beyond"
+MOTTO = "Local roots. Global reach. Your move, beautifully handled."
 BROKERAGE = "LIV Sotheby's International Realty"
 LICENSE_NUMBER = ""
 WEBSITE_URL = "https://thelanacollection.com"
@@ -70,6 +71,8 @@ GUIDES = '''[
  {"area": "Lone Tree New Builds", "keywords": "lone tree new build, lone tree new construction, new build lone tree, new construction lone tree", "title": "Lone Tree New Construction Guide", "blurb": "RidgeGate and nearby: newer homes near light rail and Park Meadows.", "url": "", "category": "newbuild"},
  {"area": "Littleton New Builds", "keywords": "littleton new build, littleton new construction, new build littleton, new construction littleton", "title": "Littleton New Construction Guide", "blurb": "Sterling Ranch, Solstice and more: builders, trails and price ranges.", "url": "", "category": "newbuild"},
  {"area": "Aurora New Builds", "keywords": "aurora new build, aurora new construction, new build aurora, new construction aurora", "title": "Aurora New Construction Guide", "blurb": "The Aurora Highlands, Harmony, Sky Ranch and more: builders and price ranges.", "url": "", "category": "newbuild"},
+ {"area": "Moving to Colorado", "keywords": "moving to colorado, move to colorado, relocating to colorado, relocate to colorado, relocating, relocation, moving to denver, relocating to denver", "title": "Moving to Colorado Relocation Guide", "blurb": "Where to live south of Denver, cost of living, schools, commutes and how to buy from out of state.", "url": "", "category": "relocation"},
+ {"area": "Moving Out of Colorado", "keywords": "moving out of colorado, leaving colorado, moving from colorado, moving out of state, relocating out of state, moving to another state", "title": "Moving Out of Colorado Guide", "blurb": "Selling here and buying there: timing both moves, and a trusted agent in your new city through the Sotheby's International Realty global network.", "url": "", "category": "relocation"},
  {"area": "Build a Custom Home", "keywords": "custom home, custom build, build a home, build my home, build a house", "title": "Custom Home Building Guide", "blurb": "Finding land, choosing a builder, budgets, timelines and financing a build.", "url": "", "category": "newbuild"}
 ]'''
 

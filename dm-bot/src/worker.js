@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { handleMessage, parseCsv } from "./core.js";
 import { verifySignature, parseWebhook, graphClient } from "./meta.js";
-import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, DEFAULT_GUIDES } from "./linkpage.js";
+import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, DEFAULT_GUIDES } from "./linkpage.js";
 import { sendToFub, sendAlert } from "./core.js";
 import { handleSiteRoutes, loadSite } from "./site.js";
 
@@ -14,6 +14,7 @@ export function config(env) {
     brokerage: env.BROKERAGE || "",
     bookingUrl: env.BOOKING_URL || "",
     reviewsUrl: env.REVIEWS_URL || "",
+    newsletterUrl: env.NEWSLETTER_URL || "",
     websiteUrl: env.WEBSITE_URL || "https://thelanacollection.com",
     brandName: env.BRAND_NAME || "The Lana Collection",
     firstName: env.FIRST_NAME || "Lana",
@@ -27,6 +28,7 @@ export function config(env) {
     homeValueUrl: env.HOME_VALUE_URL || "",
     photoUrl: env.PHOTO_URL ?? "/img/avatar.jpg",
     tagline: env.TAGLINE || "",
+    motto: env.MOTTO || "",
     socials: {
       instagram: env.INSTAGRAM_URL ?? "",
       facebook: env.FACEBOOK_URL ?? "",
@@ -241,6 +243,20 @@ export default {
         })()
       );
       return Response.json({ ok: true, download_url: lead.guide && /^https:\/\//.test(lead.guide.url || "") ? lead.guide.url : "" });
+    }
+
+    if (request.method === "POST" && url.pathname === "/subscribe") {
+      const cfg = config(env);
+      const { sub, error } = parseSubscriber(await request.json().catch(() => null));
+      if (!sub) return Response.json({ error }, { status: 400 });
+      ctx.waitUntil(
+        (async () => {
+          if (cfg.fubApiKey) await sendToFub(fetch, cfg, buildFubSubscribeEvent(sub)).catch((e) => console.log("fub_failed", e.message));
+          if (cfg.resendApiKey && cfg.alertEmail)
+            await sendAlert(fetch, cfg, { subject: `Monthly news sign-up: ${sub.name || sub.email}`, text: `Name: ${sub.name}\nEmail: ${sub.email}${sub.via ? `\nCame from: ${sub.via}` : ""}` }).catch((e) => console.log("alert_failed", e.message));
+        })()
+      );
+      return Response.json({ ok: true });
     }
 
     // Meta webhook verification handshake.

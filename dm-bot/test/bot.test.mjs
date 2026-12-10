@@ -289,7 +289,7 @@ test("guide keyword matching", () => {
   assert.equal(guideForText(g, "castlerocky"), -1);
   assert.equal(guideForText(g, "what is the market like in castle rock right now"), -1); // long question -> AI
   const all = DEFAULT_GUIDES;
-  assert.equal(all.filter((x) => x.category !== "newbuild").length, 11);
+  assert.equal(all.filter((x) => !x.category || x.category === "area").length, 11);
   assert.equal(all[guideForText(all, "castle rock new build")].title, "Castle Rock New Construction Guide");
   assert.equal(all[guideForText(all, "NEW BUILD")].title, "New Construction Buyer's Guide");
   assert.equal(all[guideForText(all, "custom home")].title, "Custom Home Building Guide");
@@ -465,4 +465,40 @@ test("lead source: Link in Bio + channel tag, Seller tag for sellers, unknown ch
   assert.match(ev.description, /Came from: Facebook/);
   ev = buildFubLeadEvent(parseLead({ ...base, via: "<script>" }).lead);
   assert.ok(!ev.person.tags.some((t) => t.startsWith("Via ")));
+});
+
+test("relocation: side-by-side guides, roles, keyword trigger, FUB tags", async () => {
+  const { renderLinkPage, parseLead, buildFubLeadEvent, QUESTIONS, DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const { defaultSite } = await import("../src/site.js");
+  const { guideForText } = await import("../src/worker.js");
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES, tagline: "Global Real Estate Advisor", motto: "Local roots. Global reach." };
+  const html = renderLinkPage(cfg, [], defaultSite(cfg));
+  assert.match(html, /Moving To or From Colorado\?/);
+  assert.equal((html.match(/class="pcard"/g) || []).length, 2);
+  assert.match(html, /Relocating to Colorado/);
+  assert.match(html, /class="motto">Local roots\. Global reach\./);
+  const area = (t) => DEFAULT_GUIDES[guideForText(DEFAULT_GUIDES, t)]?.area;
+  assert.equal(area("moving to colorado"), "Moving to Colorado");
+  assert.equal(area("Moving out of Colorado"), "Moving Out of Colorado");
+  assert.equal(area("relocating to denver"), "Moving to Colorado");
+  assert.equal(area("denver"), "Denver");
+  const base = { name: "Pat Mover", email: "p@example.com", phone: "303-555-0101", timeframe: "0–3 months", question: QUESTIONS[0] };
+  let ev = buildFubLeadEvent(parseLead({ ...base, role: "Moving out of Colorado" }).lead);
+  assert.ok(ev.person.tags.includes("Moving Out of Colorado") && ev.person.tags.includes("Referral"));
+  assert.ok(!ev.person.tags.includes("Buyer"));
+  assert.equal(parseLead({ ...base, role: "Relocating to Colorado" }).error, "choose budget and financing");
+  ev = buildFubLeadEvent(parseLead({ ...base, role: "Relocating to Colorado", budget: "$600K–$800K", lender: "Not sure yet" }).lead);
+  assert.ok(ev.person.tags.includes("Moving to Colorado") && ev.person.tags.includes("Buyer"));
+});
+
+test("monthly news sign-up -> FUB tagged Monthly News", async () => {
+  const calls = installFetch(HOT);
+  const bad = await runWorker(new Request("https://bot/subscribe", { method: "POST", body: JSON.stringify({ email: "nope" }) }));
+  assert.equal(bad.status, 400);
+  const ok = await runWorker(new Request("https://bot/subscribe", { method: "POST", body: JSON.stringify({ name: "Ann Reader", email: "ann@example.com", via: "instagram" }) }));
+  assert.equal(ok.status, 200);
+  const fub = JSON.parse(calls.find((c) => c.url.startsWith("https://api.followupboss.com/")).body);
+  assert.equal(fub.source, "Link in Bio");
+  assert.ok(fub.person.tags.includes("Monthly News") && fub.person.tags.includes("Via Instagram"));
+  assert.equal(fub.person.emails[0].value, "ann@example.com");
 });

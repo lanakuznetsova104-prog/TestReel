@@ -20,11 +20,11 @@ export function videoEmbed(url) {
 }
 export const mapLink = (q) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 
-export const ROLES = ["Buying", "Buying new construction", "Building a custom home", "Selling", "Buying & selling", "Just curious"];
+export const ROLES = ["Buying", "Buying new construction", "Building a custom home", "Relocating to Colorado", "Moving out of Colorado", "Selling", "Buying & selling", "Just curious"];
 export const TIMEFRAMES = ["0–3 months", "3–6 months", "6–12 months", "12+ months", "Just researching for now"];
 export const BUDGETS = ["Under $400K", "$400K–$600K", "$600K–$800K", "$800K–$1M", "$1M–$1.5M", "$1.5M+", "Not sure yet"];
 export const LENDER = ["I have a lender", "I'd like a lender recommendation", "I plan to use the builder's lender", "Paying cash", "Not sure yet"];
-const BUYING = (role) => /buy|build/i.test(role || "");
+const BUYING = (role) => /buy|build|relocating to/i.test(role || "");
 export const QUESTIONS = [
   "What are today's interest rates?",
   "How much home can I afford?",
@@ -38,6 +38,8 @@ export const QUESTIONS = [
   "Which neighborhood is right for me?",
   "What will closing costs be?",
   "How do I buy and sell at the same time?",
+  "Which South Denver area fits my move to Colorado?",
+  "Can you connect me with a great agent in my new state?",
   "Something else",
 ];
 
@@ -60,6 +62,8 @@ export const DEFAULT_GUIDES = [
   {"area": "Lone Tree New Builds", "keywords": "lone tree new build, lone tree new construction, new build lone tree, new construction lone tree", "title": "Lone Tree New Construction Guide", "blurb": "RidgeGate and nearby: newer homes near light rail and Park Meadows.", "url": "", "category": "newbuild"},
   {"area": "Littleton New Builds", "keywords": "littleton new build, littleton new construction, new build littleton, new construction littleton", "title": "Littleton New Construction Guide", "blurb": "Sterling Ranch, Solstice and more: builders, trails and price ranges.", "url": "", "category": "newbuild"},
   {"area": "Aurora New Builds", "keywords": "aurora new build, aurora new construction, new build aurora, new construction aurora", "title": "Aurora New Construction Guide", "blurb": "The Aurora Highlands, Harmony, Sky Ranch and more: builders and price ranges.", "url": "", "category": "newbuild"},
+  {"area": "Moving to Colorado", "keywords": "moving to colorado, move to colorado, relocating to colorado, relocate to colorado, relocating, relocation, moving to denver, relocating to denver", "title": "Moving to Colorado Relocation Guide", "blurb": "Where to live south of Denver, cost of living, schools, commutes and how to buy from out of state.", "url": "", "category": "relocation"},
+  {"area": "Moving Out of Colorado", "keywords": "moving out of colorado, leaving colorado, moving from colorado, moving out of state, relocating out of state, moving to another state", "title": "Moving Out of Colorado Guide", "blurb": "Selling here and buying there: timing both moves, and a trusted agent in your new city through the Sotheby's International Realty global network.", "url": "", "category": "relocation"},
   {"area": "Build a Custom Home", "keywords": "custom home, custom build, build a home, build my home, build a house", "title": "Custom Home Building Guide", "blurb": "Finding land, choosing a builder, budgets, timelines and financing a build.", "url": "", "category": "newbuild"},
 ];
 
@@ -128,7 +132,24 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${many ? `<div class="dots">${list.map((g, i) => `<button type="button" class="dot" aria-label="Show ${esc(g.area)}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}
   </section>`;
   };
-  const areaGuides = guides.filter((g) => g.category !== "newbuild");
+  // Relocation: two guides side by side (moving to / moving out of Colorado).
+  const pair = (list) => !list.length ? "" : `<section aria-labelledby="relocation">
+    <h2 id="relocation">Moving To or From Colorado?</h2>
+    <p class="section-sub">Relocating here, or moving on? Free guides for both, plus trusted agents worldwide through Sotheby&#39;s International Realty.</p>
+    <div class="pair">${list.map((g) => {
+      const img = imgUrl(g.image);
+      return `<article class="pcard">
+        <div class="pmedia${img ? "" : " plain"}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<span>${esc(g.area)}</span></div>
+        <div class="pbody">
+          ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
+          <button type="button" class="solid slim" data-guide="${g.id}">Free guide</button>
+          ${safeUrl(g.learnUrl) ? `<a class="text-link" href="${esc(safeUrl(g.learnUrl))}" target="_blank" rel="noopener">Learn more &rarr;</a>` : ""}
+        </div>
+      </article>`;
+    }).join("")}</div>
+  </section>`;
+  const areaGuides = guides.filter((g) => g.category !== "newbuild" && g.category !== "relocation");
+  const relGuides = guides.filter((g) => g.category === "relocation");
   const newGuides = guides.filter((g) => g.category === "newbuild");
 
   const listingCards = featured
@@ -181,7 +202,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .top .signature { width:min(270px, 72%); margin:16px auto 0; }
   .top h1 { color:#fff; }
   .top .brand { color:var(--accent); }
-  .top .tagline { color:rgba(255,255,255,.78); }
+  .top .tagline { color:var(--accent); font:600 .74rem/1.6 var(--sans); letter-spacing:.2em; text-transform:uppercase; margin-top:6px; }
+  .nw { white-space:nowrap; }
+  .motto { margin:10px auto 0; max-width:330px; color:#fff; font:italic 400 1.25rem/1.4 var(--serif); }
   .socials { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
   .soc { width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.35); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:background .2s, border-color .2s; }
   .soc:hover { background:rgba(255,255,255,.1); border-color:var(--accent); }
@@ -272,6 +295,25 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .review blockquote::before { content:"\\201C"; } .review blockquote::after { content:"\\201D"; }
   .review figcaption { margin-top:12px; font:600 .78rem/1.4 var(--sans); letter-spacing:.14em; text-transform:uppercase; color:var(--ink); }
   .review figcaption span { display:block; font-weight:400; letter-spacing:.06em; text-transform:none; color:var(--muted); margin-top:2px; }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:18px; }
+  .pcard { background:var(--paper); border:1px solid var(--line); border-radius:6px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 2px 10px rgba(0,20,50,.06); }
+  .pmedia { position:relative; aspect-ratio:1/1; background:var(--ink); display:flex; align-items:flex-end; }
+  .pmedia img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .pmedia::after { content:""; position:absolute; inset:0; background:linear-gradient(to top, rgba(0,12,30,.7), rgba(0,12,30,0) 60%); }
+  .pmedia.plain { align-items:center; justify-content:center; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), var(--ink); }
+  .pmedia.plain::before { content:""; position:absolute; inset:10px; border:1px solid var(--accent); opacity:.6; }
+  .pmedia.plain::after { display:none; }
+  .pmedia span { position:relative; z-index:1; color:#fff; font:600 1.3rem/1.15 var(--serif); padding:14px; text-align:center; width:100%; }
+  .pbody { padding:14px 12px 16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; flex:1; }
+  .pbody p { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
+  .pbody .solid.slim { width:100%; padding:11px 8px; }
+  .news { text-align:center; margin:48px 0 0; padding:26px 20px; border:1px solid var(--line); border-radius:6px; background:var(--paper); }
+  .news .eyebrow { margin:0 0 6px; }
+  .news-sub { color:var(--muted); font-size:.9rem; margin:0 0 14px; }
+  .news-form { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:12px; }
+  .news-form input:not(.hp) { width:100%; padding:12px; border:1px solid var(--line); border-radius:4px; font:inherit; font-size:.95rem; background:#fff; }
+  .news-form button { grid-column:1 / -1; }
+  .news-done { color:var(--ink); font-weight:600; margin:0 0 12px; }
   .lockup { text-align:center; margin:56px 0 0; padding-top:30px; border-top:1px solid var(--line); }
   .lockup img { width:min(260px, 70%); height:auto; }
   footer { text-align:center; color:rgba(255,255,255,.75); background:var(--ink); font-size:.78rem; margin:36px -22px -64px; padding:30px 22px 36px; line-height:1.8; letter-spacing:.03em; }
@@ -309,7 +351,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${imgUrl(site.images.headshot) ? `<img class="avatar" src="${esc(imgUrl(site.images.headshot))}" alt="${esc(site.name)}">` : ""}
     ${imgUrl(site.images.logo) ? `<img class="signature" src="${esc(imgUrl(site.images.logo))}" alt="${esc(site.name)}">` : `<h1>${esc(site.name)}</h1>`}
     ${site.brand && !imgUrl(site.images.logo) ? `<p class="brand">${esc(site.brand)}</p>` : ""}
-    <p class="tagline">${esc(site.tagline)}</p>
+    <p class="tagline">${String(site.tagline || "").split(" · ").map((t) => `<span class="nw">${esc(t)}</span>`).join(" · ")}</p>
+    ${site.motto ? `<p class="motto">${esc(site.motto)}</p>` : ""}
     ${socialIcons ? `<nav class="socials" aria-label="Social media">${socialIcons}</nav>` : ""}
   </header>
 
@@ -332,6 +375,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   </section>` : ""}
 
   ${S.guides ? carousel(areaGuides, "guides", "Local Guides", "Living south of Denver: swipe through free guides to each community", "Learn about the neighborhood") : ""}
+
+  ${S.relocation ? pair(relGuides) : ""}
 
   ${S.newbuilds ? carousel(newGuides, "newbuilds", "New Construction &amp; Custom Homes", "New-build communities by area, builder incentives and building your own home", "Explore new homes") : ""}
 
@@ -358,6 +403,19 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     </div>
     ${site.reviews.length > 1 ? `<div class="dots">${site.reviews.map((r, i) => `<button type="button" class="dot" aria-label="Show review ${i + 1}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}
     ${safeUrl(site.reviewsUrl) ? `<div class="center"><a class="text-link" href="${esc(safeUrl(site.reviewsUrl))}" target="_blank" rel="noopener">Read all reviews on Google &rarr;</a></div>` : ""}
+  </section>` : ""}
+
+  ${S.newsletter ? `<section class="news" aria-labelledby="news">
+    <p class="eyebrow" id="news">Monthly news from ${esc((site.name || "").split(" ")[0] || "Lana")}</p>
+    <p class="news-sub">Market updates, new listings and local happenings, once a month.</p>
+    <form id="news-form" class="news-form" novalidate>
+      <input type="text" name="name" placeholder="First name" maxlength="80" autocomplete="given-name" aria-label="First name">
+      <input type="email" name="email" placeholder="Email" required maxlength="120" autocomplete="email" aria-label="Email">
+      <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button type="submit" class="solid slim">Sign me up</button>
+    </form>
+    <p class="news-done" id="news-done" role="status" hidden>You&#39;re on the list. Watch your inbox for the next issue.</p>
+    ${safeUrl(site.newsletterUrl) ? `<a class="text-link" href="${esc(safeUrl(site.newsletterUrl))}" target="_blank" rel="noopener">See a sample issue &rarr;</a>` : ""}
   </section>` : ""}
 
   ${imgUrl(site.images.brokerLogo) ? `<div class="lockup"><a href="${esc(safeUrl(cfg.websiteUrl) || "#")}" target="_blank" rel="noopener"><img src="${esc(imgUrl(site.images.brokerLogo))}" alt="${esc([site.brand, site.brokerage].filter(Boolean).join(" · "))}" loading="lazy"></a></div>` : ""}
@@ -425,7 +483,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   const buyWrap = document.getElementById("buy-wrap");
   const syncRole = () => {
     const r = (form.querySelector("input[name=role]:checked") || {}).value || "";
-    const buying = /buy|build/i.test(r);
+    const buying = /buy|build|relocating to/i.test(r);
     buyWrap.hidden = !buying && r !== "";
     form.elements.budget.required = form.elements.lender.required = buying;
   };
@@ -451,6 +509,17 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     if (/pinterest/i.test(ua + ref)) return "pinterest";
     return "";
   })();
+  const nf = document.getElementById("news-form");
+  if (nf) nf.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!nf.checkValidity()) { nf.reportValidity(); return; }
+    const b = nf.querySelector("button"); b.disabled = true; b.textContent = "Signing you up…";
+    try {
+      const r = await fetch("/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(new FormData(nf)), via: form.elements.via.value }) });
+      if (!r.ok) throw new Error();
+      nf.hidden = true; document.getElementById("news-done").hidden = false;
+    } catch { b.disabled = false; b.textContent = "Try again"; }
+  });
   const pre = new URLSearchParams(location.search).get("guide");
   if (pre !== null && GUIDES.some((x) => String(x.id) === pre)) openReg(pre);
   document.querySelector("[data-close]").addEventListener("click", () => dlg.close());
@@ -462,6 +531,10 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     const follow = "I'll follow up with a personal answer to your question.";
     if (/custom home/i.test(role) || (g && /custom/i.test(g.title)))
       return ["Let's build something beautiful", "You're one step closer to building your dream home", guideLine + follow];
+    if (/moving out/i.test(role) || (g && /out of colorado/i.test(g.area)))
+      return ["Onward and upward", "You're one step closer to your next home, wherever it is", guideLine + "I'll connect you with a trusted agent in your new city and help with your home here."];
+    if (/relocating/i.test(role) || (g && g.category === "relocation"))
+      return ["Welcome to Colorado", "You're one step closer to calling Colorado home", guideLine + follow];
     if (/new construction/i.test(role) || (g && g.category === "newbuild"))
       return ["Your new home starts here", area && area !== "New Construction" ? "You're one step closer to your brand-new home in " + area : "You're one step closer to your brand-new home", guideLine + follow];
     if (role === "Selling")
@@ -544,6 +617,29 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
   return { lead };
 }
 
+// Monthly-news sign-ups (just name + email).
+export function parseSubscriber(data) {
+  if (!data || typeof data !== "object" || data.company) return { error: "invalid" };
+  const name = String(data.name ?? "").trim().slice(0, 80);
+  const email = String(data.email ?? "").trim().slice(0, 120);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "valid email required" };
+  return { sub: { name, email, via: VIA[String(data.via || "").toLowerCase()] || "" } };
+}
+
+export function buildFubSubscribeEvent(sub) {
+  const [firstName, ...rest] = (sub.name || "").split(/\s+/);
+  const tags = ["Link in Bio", "Monthly News"];
+  if (sub.via) tags.push(`Via ${sub.via}`);
+  return {
+    source: LEAD_SOURCE,
+    system: "Listing DM Bot",
+    type: "General Inquiry",
+    message: "Signed up for monthly news",
+    description: `Monthly news sign-up from the link page.${sub.via ? ` Came from: ${sub.via}` : ""}`,
+    person: { firstName: firstName || "Newsletter", lastName: rest.join(" ") || "Subscriber", emails: [{ value: sub.email }], tags },
+  };
+}
+
 export function leadSummary(lead) {
   return [
     `Name: ${lead.name}`,
@@ -567,7 +663,10 @@ export function buildFubLeadEvent(lead) {
   if (lead.lender === "I'd like a lender recommendation" || lead.lender === "Not sure yet") tags.push("Needs Lender");
   if (/new construction|custom home/i.test(lead.role) || lead.guide?.category === "newbuild") tags.push("New Construction");
   // Same Buyer / Seller / Buyer/Seller tags your existing FUB nurture automations use.
-  tags.push(lead.role === "Selling" ? "Seller" : lead.role === "Buying & selling" ? "Buyer/Seller" : lead.role === "Just curious" ? "Just Curious" : "Buyer");
+  if (lead.role === "Moving out of Colorado" || /out of colorado/i.test(lead.guide?.area || "")) tags.push("Relocation", "Moving Out of Colorado", "Referral");
+  else if (lead.role === "Relocating to Colorado" || lead.guide?.category === "relocation") tags.push("Relocation", "Moving to Colorado");
+  if (lead.role !== "Moving out of Colorado")
+    tags.push(lead.role === "Selling" ? "Seller" : lead.role === "Buying & selling" ? "Buyer/Seller" : lead.role === "Just curious" ? "Just Curious" : "Buyer");
   if (lead.via) tags.push(`Via ${lead.via}`);
   return {
     source: LEAD_SOURCE,

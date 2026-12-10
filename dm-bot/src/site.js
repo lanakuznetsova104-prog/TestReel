@@ -70,6 +70,7 @@ export function defaultSite(cfg) {
     name: cfg.agentName || "",
     brand: cfg.brandName || "",
     tagline: cfg.tagline || "South Denver Real Estate",
+    motto: cfg.motto || "",
     aboutTitle: cfg.aboutTitle || "Your South Denver home, curated",
     aboutText:
       cfg.aboutText ||
@@ -110,6 +111,7 @@ export function defaultSite(cfg) {
     reviews: DEFAULT_REVIEWS.map((r) => ({ ...r })),
     reviewsTitle: "See What Others Are Saying",
     reviewsUrl: cfg.reviewsUrl || "",
+    newsletterUrl: cfg.newsletterUrl || "",
     guides: (cfg.guides || []).map((g) => ({
       area: g.area || "",
       title: g.title || "",
@@ -118,9 +120,9 @@ export function defaultSite(cfg) {
       image: g.image || "",
       learnUrl: g.learnUrl || "",
       url: g.url || "",
-      category: g.category === "newbuild" ? "newbuild" : "area",
+      category: ["newbuild", "relocation"].includes(g.category) ? g.category : "area",
     })),
-    sections: { about: true, gallery: true, videos: true, guides: true, newbuilds: true, listings: true, question: true, reviews: true },
+    sections: { about: true, gallery: true, videos: true, guides: true, relocation: true, newbuilds: true, listings: true, question: true, reviews: true, newsletter: true },
   };
 }
 
@@ -169,6 +171,7 @@ export function sanitizeSite(input, defaults) {
     name: clip(i.name ?? d.name, 80),
     brand: clip(i.brand ?? d.brand, 80),
     tagline: clip(i.tagline ?? d.tagline, 140),
+    motto: clip(i.motto ?? d.motto, 160),
     aboutTitle: clip(i.aboutTitle ?? d.aboutTitle, 120),
     aboutText: clip(i.aboutText ?? d.aboutText, 900),
     aboutUrl: safeHttps(i.aboutUrl ?? d.aboutUrl),
@@ -206,6 +209,7 @@ export function sanitizeSite(input, defaults) {
       .filter((r) => r.quote),
     reviewsTitle: clip(i.reviewsTitle ?? d.reviewsTitle, 60),
     reviewsUrl: safeHttps(i.reviewsUrl ?? d.reviewsUrl),
+    newsletterUrl: safeHttps(i.newsletterUrl ?? d.newsletterUrl),
     guides: (Array.isArray(i.guides) ? i.guides : d.guides)
       .slice(0, MAX_GUIDES)
       .map((g) => ({
@@ -216,7 +220,7 @@ export function sanitizeSite(input, defaults) {
         image: safeImg(g?.image),
         learnUrl: safeHttps(g?.learnUrl),
         url: safeHttps(g?.url), // the PDF: only revealed after registration
-        category: g?.category === "newbuild" ? "newbuild" : "area",
+        category: ["newbuild", "relocation"].includes(g?.category) ? g.category : "area",
       }))
       .filter((g) => g.area && g.title),
     sections: Object.fromEntries(Object.keys(d.sections).map((k) => [k, k in sections ? !!sections[k] : d.sections[k]])),
@@ -428,7 +432,8 @@ function renderAdmin(cfg) {
       <div><label for="name">Name</label><input type="text" id="name" data-f="name" maxlength="80"></div>
       <div><label for="brand">Brand</label><input type="text" id="brand" data-f="brand" maxlength="80"></div>
     </div>
-    <label for="tagline">Tagline</label><input type="text" id="tagline" data-f="tagline" maxlength="140">
+    <label for="tagline">Tagline (small line under your signature)</label><input type="text" id="tagline" data-f="tagline" maxlength="140">
+    <label for="motto">Your catchy line (shown under the tagline)</label><input type="text" id="motto" data-f="motto" maxlength="160">
     <label for="aboutTitle">About headline</label><input type="text" id="aboutTitle" data-f="aboutTitle" maxlength="120">
     <label for="aboutText">About text</label><textarea id="aboutText" data-f="aboutText" maxlength="900"></textarea>
     <label for="aboutUrl">"More about me" link</label><input type="url" id="aboutUrl" data-f="aboutUrl" placeholder="https://">
@@ -484,6 +489,12 @@ function renderAdmin(cfg) {
   </section>
 
   <section class="card">
+    <h2>Monthly News</h2>
+    <p class="hint">A small sign-up near the bottom of your page. Sign-ups go to Follow Up Boss tagged "Monthly News". Optional: link to a past issue so people can see a sample.</p>
+    <label for="newsletterUrl">"See a sample issue" link</label><input type="text" id="newsletterUrl" data-f="newsletterUrl" maxlength="500" placeholder="https://">
+  </section>
+
+  <section class="card">
     <h2>Colors</h2>
     <div class="themes" id="themes"></div>
     <div class="colors">
@@ -500,10 +511,12 @@ function renderAdmin(cfg) {
     <label class="check"><input type="checkbox" data-s="gallery"> Luxury home gallery</label>
     <label class="check"><input type="checkbox" data-s="videos"> Videos</label>
     <label class="check"><input type="checkbox" data-s="guides"> Local guides</label>
+    <label class="check"><input type="checkbox" data-s="relocation"> Moving to / from Colorado</label>
     <label class="check"><input type="checkbox" data-s="newbuilds"> New construction &amp; custom homes</label>
     <label class="check"><input type="checkbox" data-s="listings"> Featured listings (from your sheet)</label>
     <label class="check"><input type="checkbox" data-s="question"> "Have a question?" button</label>
     <label class="check"><input type="checkbox" data-s="reviews"> Reviews</label>
+    <label class="check"><input type="checkbox" data-s="newsletter"> Monthly news sign-up</label>
   </section>
 </main>
 
@@ -657,7 +670,7 @@ function renderAdmin(cfg) {
       fr.onclick = () => choose(fr, false, (u) => { g.image = u; });
       const f = (k, lbl, ph) => { const x = el(k === "blurb" ? "textarea" : "input", { value: g[k] || "", placeholder: ph || "" }); if (k !== "blurb") x.type = "text"; x.oninput = () => { g[k] = x.value; mark(); }; return [el("label", { textContent: lbl }), x]; };
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.guides.length) return; [site.guides[i], site.guides[j]] = [site.guides[j], site.guides[i]]; mark(); render(); };
-      const cat = el("select", {}, [el("option", { value: "area", textContent: "Local guides carousel" }), el("option", { value: "newbuild", textContent: "New construction carousel" })]);
+      const cat = el("select", {}, [el("option", { value: "area", textContent: "Local guides carousel" }), el("option", { value: "newbuild", textContent: "New construction carousel" }), el("option", { value: "relocation", textContent: "Moving to / from Colorado carousel" })]);
       cat.value = g.category || "area"; cat.onchange = () => { g.category = cat.value; mark(); };
       gd.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Show in" }), cat,
         ...f("area", "Area", "Castle Rock"), ...f("title", "Guide title", "Castle Rock Living Guide"), ...f("blurb", "Short description"),
