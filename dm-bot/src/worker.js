@@ -242,7 +242,7 @@ export default {
             }).catch((e) => console.log("alert_failed", e.message));
         })()
       );
-      return Response.json({ ok: true, download_url: lead.guide && /^https:\/\//.test(lead.guide.url || "") ? lead.guide.url : "" });
+      return Response.json({ ok: true, download_url: lead.guide && /^(https:\/\/|\/media\/[a-f0-9-]{36}$)/.test(lead.guide.url || "") ? lead.guide.url : "" });
     }
 
     if (request.method === "POST" && url.pathname === "/referral") {

@@ -427,6 +427,27 @@ test("guides edited in the editor drive the carousel, the comment trigger and th
   assert.equal((await r.json()).download_url, "https://files.example/parker.pdf");
 });
 
+test("guide PDF uploaded in the editor is kept, hidden, and handed out after registration", async () => {
+  installFetch(HOT);
+  const kv = kvMock();
+  const env = AENV(kv);
+  const pdf = new TextEncoder().encode("%PDF-1.7 fake guide");
+  const notPdf = await runWorker(new Request("https://bot/admin/api/media", { method: "POST", headers: { ...auth, "Content-Type": "application/pdf" }, body: "<html>" }), env);
+  assert.equal(notPdf.status, 415);
+  const { url } = await (await runWorker(new Request("https://bot/admin/api/media", { method: "POST", headers: { ...auth, "Content-Type": "application/pdf" }, body: pdf }), env)).json();
+  assert.match(url, /^\/media\/[a-f0-9-]{36}$/);
+  const { site } = await (await runWorker(new Request("https://bot/admin/api/site", { headers: auth }), env)).json();
+  site.guides = [{ area: "Parker", title: "Parker Living Guide", blurb: "x", keywords: "parker", url, pdfName: "Parker Guide.pdf" }];
+  await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
+  await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
+  const file = await runWorker(new Request("https://bot" + url), env);
+  assert.equal(file.status, 200);                                     // survives saves
+  assert.equal(file.headers.get("content-type"), "application/pdf");
+  assert.doesNotMatch(await (await runWorker(new Request("https://bot/"), env)).text(), new RegExp(url));
+  const r = await runWorker(new Request("https://bot/lead", { method: "POST", body: JSON.stringify({ ...REG, guide: "0" }) }), env);
+  assert.equal((await r.json()).download_url, url);
+});
+
 test("reviews: default real reviews with stars, editable, unsafe input dropped", async () => {
   const { renderLinkPage } = await import("../src/linkpage.js");
   const { defaultSite, sanitizeSite } = await import("../src/site.js");

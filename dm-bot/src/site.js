@@ -11,6 +11,10 @@ const MAX_VIDEOS = 8;
 const MAX_REVIEWS = 12;
 const MAX_MEDIA_BYTES = 4 * 1024 * 1024;
 const MEDIA_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const MAX_PDF_BYTES = 20 * 1024 * 1024; // guide PDFs (KV values can be up to 25 MiB)
+const SERVE_TYPES = new Set([...MEDIA_TYPES, "application/pdf"]);
+// A guide PDF: one uploaded in the editor (/media/<id>) or an https link.
+const safePdf = (u) => (/^\/media\/[a-f0-9-]{36}$/.test(String(u || "")) ? String(u) : safeHttps(u));
 
 // Social platforms shown as icons under the name. Order = display order.
 // Real Google reviews of Lana's Business Profile (excerpts, word for word,
@@ -219,7 +223,8 @@ export function sanitizeSite(input, defaults) {
         keywords: clip(g?.keywords, 200).toLowerCase(),
         image: safeImg(g?.image),
         learnUrl: safeHttps(g?.learnUrl),
-        url: safeHttps(g?.url), // the PDF: only revealed after registration
+        url: safePdf(g?.url), // the PDF: only revealed after registration
+        pdfName: clip(g?.pdfName, 120),
         category: ["newbuild", "relocation"].includes(g?.category) ? g.category : "area",
       }))
       .filter((g) => g.area && g.title),
@@ -247,7 +252,7 @@ export async function loadSite(kv, cfg) {
 }
 
 const mediaIds = (site) =>
-  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image), ...(site.reviews || []).map((r) => r.img)]
+  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image), ...site.guides.map((g) => g.url), ...(site.reviews || []).map((r) => r.img)]
     .map((u) => /^\/media\/([a-f0-9-]{36})$/.exec(u || "")?.[1])
     .filter(Boolean);
 
@@ -289,7 +294,7 @@ export async function handleSiteRoutes(request, env, cfg) {
     if (!value) return new Response("Not found", { status: 404 });
     return new Response(value, {
       headers: {
-        "Content-Type": MEDIA_TYPES.has(metadata?.type) ? metadata.type : "image/jpeg",
+        "Content-Type": SERVE_TYPES.has(metadata?.type) ? metadata.type : "image/jpeg",
         "Cache-Control": "public, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
       },
@@ -332,9 +337,12 @@ export async function handleSiteRoutes(request, env, cfg) {
 
   if (path === "/admin/api/media" && request.method === "POST") {
     const type = (request.headers.get("content-type") || "").split(";")[0].trim().toLowerCase();
-    if (!MEDIA_TYPES.has(type)) return Response.json({ error: "Use a JPG, PNG or WebP photo." }, { status: 415 });
+    const pdf = type === "application/pdf";
+    if (!pdf && !MEDIA_TYPES.has(type)) return Response.json({ error: "Use a JPG, PNG or WebP photo, or a PDF for guides." }, { status: 415 });
     const buf = await request.arrayBuffer();
-    if (!buf.byteLength || buf.byteLength > MAX_MEDIA_BYTES) return Response.json({ error: "Photo is too large." }, { status: 413 });
+    if (!buf.byteLength || buf.byteLength > (pdf ? MAX_PDF_BYTES : MAX_MEDIA_BYTES))
+      return Response.json({ error: pdf ? "That PDF is over 20 MB. Export it smaller (in Canva: Download, PDF Standard, compress) and try again." : "Photo is too large." }, { status: 413 });
+    if (pdf && new TextDecoder().decode(new Uint8Array(buf, 0, 5)) !== "%PDF-") return Response.json({ error: "That file is not a PDF." }, { status: 415 });
     const id = crypto.randomUUID();
     await kv.put(`media:${id}`, buf, { metadata: { type } });
     return Response.json({ ok: true, url: `/media/${id}` });
@@ -384,6 +392,11 @@ function renderAdmin(cfg) {
   .row { border:1px solid var(--line); border-radius:8px; padding:12px; margin:0 0 10px; background:#fcfbf9; }
   .row .tools { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; align-items:center; }
   .row .tools .sp { flex:1; }
+  .pdfrow { display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:10px 12px; border:1px dashed var(--line); border-radius:6px; background:#fcfbf9; }
+  .pdfrow .sp { flex:1; }
+  .pdfstate { color:var(--muted); font-size:.9rem; }
+  .pdfstate.ok { color:#1e6b3a; font-weight:600; }
+  .pdflink summary { cursor:pointer; color:var(--muted); font-size:.85rem; margin-top:8px; }
   .check { display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; font-weight:500; font-size:.9rem; margin:0; }
   .gal { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; }
   .gal .row { margin:0; }
@@ -522,6 +535,7 @@ function renderAdmin(cfg) {
 
 <div class="savebar" id="savebar" hidden><span class="status" id="status">All changes saved</span><button class="primary" type="button" id="save">Save &amp; publish</button></div>
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
+<input type="file" id="pdf" accept="application/pdf" hidden>
 
 <script>
 (() => {
@@ -579,6 +593,19 @@ function renderAdmin(cfg) {
       finally { frame.classList.remove("loading"); }
     };
     $("#file").click();
+  }
+  let pickPdf = null;
+  $("#pdf").addEventListener("change", () => { const f = $("#pdf").files[0]; $("#pdf").value = ""; if (f && pickPdf) pickPdf(f); });
+  function choosePdf(btn, done) {
+    pickPdf = async (f) => {
+      if (f.size > 20 * 1024 * 1024) { alert("That PDF is over 20 MB. Export it smaller and try again."); return; }
+      btn.disabled = true; btn.textContent = "Uploading…";
+      try {
+        const r = await api("/admin/api/media", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: f });
+        done(r.url, f.name); mark(); render();
+      } catch (e) { alert(e.message); btn.disabled = false; btn.textContent = "Upload PDF"; }
+    };
+    $("#pdf").click();
   }
   const paint = (box, url) => { box.classList.toggle("filled", !!url); box.style.backgroundImage = url ? "url('" + url + "')" : ""; };
 
@@ -675,7 +702,15 @@ function renderAdmin(cfg) {
       gd.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Show in" }), cat,
         ...f("area", "Area", "Castle Rock"), ...f("title", "Guide title", "Castle Rock Living Guide"), ...f("blurb", "Short description"),
         ...f("keywords", "Comment words (comma separated)", "castle rock"), ...f("learnUrl", "Learn about the neighborhood link", "https://thelanacollection.com/..."),
-        ...f("url", "Guide PDF link", "https://"),
+        el("label", { textContent: "Guide PDF (sent only after someone registers)" }),
+        el("div", { className: "pdfrow" }, [
+          el("span", { className: "pdfstate" + (g.url ? " ok" : ""), textContent: g.url ? (g.url.startsWith("/media/") ? "✓ " + (g.pdfName || "PDF uploaded") : "✓ Linked PDF") : "No PDF yet" }),
+          ...(g.url ? [el("a", { href: g.url, target: "_blank", rel: "noopener", textContent: "View" })] : []),
+          el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: g.url ? "Replace PDF" : "Upload PDF", onclick: (e) => choosePdf(e.currentTarget, (u, n) => { g.url = u; g.pdfName = n; }) }),
+          ...(g.url ? [el("button", { type: "button", className: "small", textContent: "Remove PDF", onclick: () => { g.url = ""; g.pdfName = ""; mark(); render(); } })] : []),
+        ]),
+        el("details", { className: "pdflink" }, [el("summary", { textContent: "Or paste a link instead (Google Drive, Canva, Dropbox)" }), ...f("url", "PDF link", "https://")]),
         el("div", { className: "tools" }, [
           el("button", { type: "button", className: "small", textContent: "←", onclick: () => move(-1) }),
           el("button", { type: "button", className: "small", textContent: "→", onclick: () => move(1) }), el("span", { className: "sp" }),
