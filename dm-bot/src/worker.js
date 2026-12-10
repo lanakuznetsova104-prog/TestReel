@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { handleMessage, parseCsv } from "./core.js";
 import { verifySignature, parseWebhook, graphClient } from "./meta.js";
-import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, DEFAULT_GUIDES } from "./linkpage.js";
+import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, parseReferral, buildFubReferralEvent, referralSummary, DEFAULT_GUIDES } from "./linkpage.js";
 import { sendToFub, sendAlert } from "./core.js";
 import { handleSiteRoutes, loadSite } from "./site.js";
 
@@ -243,6 +243,20 @@ export default {
         })()
       );
       return Response.json({ ok: true, download_url: lead.guide && /^https:\/\//.test(lead.guide.url || "") ? lead.guide.url : "" });
+    }
+
+    if (request.method === "POST" && url.pathname === "/referral") {
+      const cfg = config(env);
+      const { ref, error } = parseReferral(await request.json().catch(() => null));
+      if (!ref) return Response.json({ error }, { status: 400 });
+      ctx.waitUntil(
+        (async () => {
+          if (cfg.fubApiKey) await sendToFub(fetch, cfg, buildFubReferralEvent(ref)).catch((e) => console.log("fub_failed", e.message));
+          if (cfg.resendApiKey && cfg.alertEmail)
+            await sendAlert(fetch, cfg, { subject: `Agent referral request: ${ref.name} → ${ref.moving_to}`, text: referralSummary(ref) }).catch((e) => console.log("alert_failed", e.message));
+        })()
+      );
+      return Response.json({ ok: true });
     }
 
     if (request.method === "POST" && url.pathname === "/subscribe") {

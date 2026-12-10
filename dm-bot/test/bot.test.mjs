@@ -502,3 +502,26 @@ test("monthly news sign-up -> FUB tagged Monthly News", async () => {
   assert.ok(fub.person.tags.includes("Monthly News") && fub.person.tags.includes("Via Instagram"));
   assert.equal(fub.person.emails[0].value, "ann@example.com");
 });
+
+test("out-of-state agent request -> FUB Referral Out with destination, timing, price", async () => {
+  const calls = installFetch(HOT);
+  const body = { name: "Pat Mover", email: "p@example.com", phone: "303-555-0101", moving_to: "Austin, TX", timeframe: "3–6 months", price: "$600K–$800K", plan: "Buying", selling: "Yes", address: "123 Main St, Castle Rock, CO 80104", via: "facebook" };
+  const bad = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify({ ...body, moving_to: "" }) }));
+  assert.equal(bad.status, 400);
+  const noAddr = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify({ ...body, address: "" }) }));
+  assert.equal(noAddr.status, 400);
+  const ok = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify(body) }));
+  assert.equal(ok.status, 200);
+  const fub = JSON.parse(calls.find((c) => c.url.startsWith("https://api.followupboss.com/")).body);
+  assert.equal(fub.source, "Link in Bio");
+  assert.match(fub.message, /Austin, TX · 3–6 months · \$600K–\$800K · Buying · also selling in Colorado: 123 Main St, Castle Rock/);
+  assert.equal(fub.property.street, "123 Main St, Castle Rock, CO 80104");
+  for (const t of ["Referral Out", "Moving Out of Colorado", "Seller", "Via Facebook"]) assert.ok(fub.person.tags.includes(t), t);
+  const { renderLinkPage, DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const { defaultSite } = await import("../src/site.js");
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES };
+  const html = renderLinkPage(cfg, [], defaultSite(cfg));
+  assert.equal((html.match(/data-referral>/g) || []).length, 1);
+  assert.match(html, /Request a trusted agent in your new state/);
+  assert.match(html, /Are you selling your Colorado home\?/);
+});
