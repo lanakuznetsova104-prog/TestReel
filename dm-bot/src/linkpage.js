@@ -373,8 +373,6 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${site.links.map((l) => link(l.url, l.label, l.sub, l.highlight)).join("")}
   </nav>
 
-  ${S.gallery && galleryCards ? `<section aria-labelledby="gal"><h2 id="gal">${esc(site.galleryTitle || "The Collection")}</h2><div class="carousel gallery${galleryMany ? "" : " single"}"><div class="track" aria-roledescription="carousel" aria-label="Photo gallery">${galleryCards}</div>${galleryMany ? `<button type="button" class="arrow prev" aria-label="Previous photo" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next photo" data-dir="1">&#8250;</button>` : ""}</div>${galleryMany ? `<div class="dots">${galleryPics.map((g, i) => `<button type="button" class="dot" aria-label="Show photo ${i + 1}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}</section>` : ""}
-
   ${S.videos && videoCards ? `<section aria-labelledby="vid"><h2 id="vid">${esc(site.videosTitle || "Watch")}</h2><div class="videos">${videoCards}</div></section>` : ""}
 
   ${S.about && imgUrl(site.images.about) ? `<section class="about">
@@ -417,6 +415,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${site.reviews.length > 1 ? `<div class="dots">${site.reviews.map((r, i) => `<button type="button" class="dot" aria-label="Show review ${i + 1}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}
     ${safeUrl(site.reviewsUrl) ? `<div class="center"><a class="text-link" href="${esc(safeUrl(site.reviewsUrl))}" target="_blank" rel="noopener">Read all reviews on Google &rarr;</a></div>` : ""}
   </section>` : ""}
+
+  ${S.gallery && galleryCards ? `<section aria-labelledby="gal"><h2 id="gal">${esc(site.galleryTitle || "The Collection")}</h2><div class="carousel gallery${galleryMany ? "" : " single"}"><div class="track" aria-roledescription="carousel" aria-label="Photo gallery">${galleryCards}</div>${galleryMany ? `<button type="button" class="arrow prev" aria-label="Previous photo" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next photo" data-dir="1">&#8250;</button>` : ""}</div>${galleryMany ? `<div class="dots">${galleryPics.map((g, i) => `<button type="button" class="dot" aria-label="Show photo ${i + 1}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}</section>` : ""}
 
   ${S.newsletter ? `<section class="news" aria-labelledby="news">
     <p class="eyebrow" id="news">Monthly news from ${esc((site.name || "").split(" ")[0] || "Lana")}</p>
