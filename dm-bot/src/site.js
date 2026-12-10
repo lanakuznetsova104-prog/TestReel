@@ -254,13 +254,20 @@ export function collapseOldNewBuilds(site, defaults) {
   return { ...site, guides: rest };
 }
 
+// A guide with no "learn more" link borrows the built-in one for the same area
+// (e.g. Parker -> thelanacollection.com/neighborhoods/parker). A link typed in the editor wins.
+export function fillGuideLinks(site, defaults) {
+  const byArea = new Map(defaults.guides.filter((g) => g.learnUrl).map((g) => [g.area.toLowerCase(), g.learnUrl]));
+  return { ...site, guides: site.guides.map((g) => (g.learnUrl || !byArea.has(g.area.toLowerCase()) ? g : { ...g, learnUrl: byArea.get(g.area.toLowerCase()) })) };
+}
+
 export async function loadSite(kv, cfg) {
   const d = defaultSite(cfg);
   if (!kv) return d;
   const raw = await kv.get(SITE_KEY).catch(() => null);
   if (!raw) return d;
   try {
-    return collapseOldNewBuilds(sanitizeSite(JSON.parse(raw), d), d);
+    return fillGuideLinks(collapseOldNewBuilds(sanitizeSite(JSON.parse(raw), d), d), d);
   } catch {
     return d;
   }

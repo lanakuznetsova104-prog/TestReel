@@ -570,3 +570,15 @@ test("old separate new-construction cards fold into the one complete guide; edit
   saved.guides[2].url = "https://files.example/castle-rock.pdf";                  // she added a PDF: leave her cards alone
   assert.equal(collapseOldNewBuilds(saved, d).guides.filter((g) => g.category === "newbuild").length, 4);
 });
+
+test("local guides link to Lana's neighborhood pages; a link typed in the editor wins", async () => {
+  const { defaultSite, sanitizeSite, fillGuideLinks } = await import("../src/site.js");
+  const { DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const d = defaultSite({ name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES });
+  assert.equal(d.guides.find((g) => g.area === "Parker").learnUrl, "https://thelanacollection.com/neighborhoods/parker");
+  const saved = sanitizeSite({ guides: [{ area: "Parker", title: "P" }, { area: "Castle Rock", title: "C", learnUrl: "https://example.com/mine" }, { area: "Nowhere", title: "N" }] }, d);
+  const out = fillGuideLinks(saved, d).guides;
+  assert.equal(out[0].learnUrl, "https://thelanacollection.com/neighborhoods/parker");
+  assert.equal(out[1].learnUrl, "https://example.com/mine");
+  assert.equal(out[2].learnUrl, "");
+});
