@@ -396,6 +396,18 @@ function renderAdmin(cfg) {
   .pdfrow .sp { flex:1; }
   .pdfstate { color:var(--muted); font-size:.9rem; }
   .pdfstate.ok { color:#1e6b3a; font-weight:600; }
+  dialog#crop { border:0; border-radius:12px; padding:18px; max-width:calc(100vw - 24px); box-shadow:0 20px 60px rgba(0,0,0,.35); }
+  dialog#crop::backdrop { background:rgba(0,20,45,.6); }
+  #crop h3 { font:600 1.3rem var(--serif); color:var(--navy); margin:0 0 4px; }
+  #crop .hint { margin:0 0 12px; }
+  .cstage { position:relative; overflow:hidden; border-radius:6px; background:#eee; margin:0 auto; touch-action:none; cursor:grab; }
+  .cstage:active { cursor:grabbing; }
+  .cstage canvas { display:block; }
+  .cstage.round::after { content:""; position:absolute; inset:0; border-radius:50%; box-shadow:0 0 0 999px rgba(0,20,45,.5); pointer-events:none; }
+  .cstage::before { content:""; position:absolute; inset:0; border:2px solid rgba(255,255,255,.8); border-radius:inherit; pointer-events:none; z-index:1; }
+  .czoom { display:flex; align-items:center; gap:10px; margin:14px 0 4px; font-size:.85rem; color:var(--muted); }
+  .czoom input { flex:1; accent-color:var(--navy); }
+  .cbtns { display:flex; gap:10px; justify-content:flex-end; margin-top:12px; }
   .pdflink summary { cursor:pointer; color:var(--muted); font-size:.85rem; margin-top:8px; }
   .check { display:flex; align-items:center; gap:8px; text-transform:none; letter-spacing:0; font-weight:500; font-size:.9rem; margin:0; }
   .gal { display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:14px; }
@@ -429,14 +441,14 @@ function renderAdmin(cfg) {
 <main id="app" hidden>
   <section class="card">
     <h2>Photos</h2>
-    <p class="hint">Tap a frame to upload. Photos are resized automatically. Use your best, brightest images.</p>
+    <p class="hint">Tap a frame to upload. You can drag and zoom to crop each photo before it's saved, and use "Crop" later to adjust it. Use your best, brightest images.</p>
     <div class="frames">
-      <div class="frame round" data-img="headshot"><div class="box">Tap to add your headshot</div><div class="busy">Uploading…</div><div class="cap">Headshot</div></div>
-      <div class="frame tall" data-img="about"><div class="box">Tap to add a second photo</div><div class="busy">Uploading…</div><div class="cap">Featured photo</div></div>
+      <div class="frame round" data-img="headshot" data-aspect="1" data-round="1"><div class="box">Tap to add your headshot</div><div class="busy">Uploading…</div><div class="cap">Headshot</div></div>
+      <div class="frame tall" data-img="about" data-aspect="1"><div class="box">Tap to add a second photo</div><div class="busy">Uploading…</div><div class="cap">Featured photo</div></div>
       <div class="frame" data-img="logo" data-png="1"><div class="box" style="background-color:var(--navy);background-size:contain;background-origin:content-box">Tap to add a logo (white PNG)</div><div class="busy">Uploading…</div><div class="cap">Signature logo</div></div>
       <div class="frame" data-img="brokerLogo" data-png="1"><div class="box" style="background-size:contain;background-origin:content-box;background-color:#fff">Tap to add your brand + brokerage logo</div><div class="busy">Uploading…</div><div class="cap">Brand + brokerage logo</div></div>
     </div>
-    <div class="tools" style="margin-top:10px"><button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button> <button class="small danger" type="button" data-clear="brokerLogo">Remove brokerage logo</button></div>
+    <div class="tools" style="margin-top:10px"><button class="small" type="button" data-crop="headshot">Crop headshot</button> <button class="small" type="button" data-crop="about">Crop featured photo</button> <button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button> <button class="small danger" type="button" data-clear="brokerLogo">Remove brokerage logo</button></div>
   </section>
 
   <section class="card">
@@ -532,6 +544,13 @@ function renderAdmin(cfg) {
     <label class="check"><input type="checkbox" data-s="newsletter"> Monthly news sign-up</label>
   </section>
 </main>
+<dialog id="crop">
+  <h3>Crop your photo</h3>
+  <p class="hint">Drag the photo to move it. Use the slider to zoom.</p>
+  <div class="cstage" id="cropStage"><canvas id="cropCanvas"></canvas></div>
+  <div class="czoom"><span>−</span><input type="range" id="cropZoom" min="1" max="4" step="0.01" value="1" aria-label="Zoom"><span>+</span></div>
+  <div class="cbtns"><button type="button" id="cropCancel">Cancel</button><button type="button" class="primary" id="cropOk">Use this crop</button></div>
+</dialog>
 
 <div class="savebar" id="savebar" hidden><span class="status" id="status">All changes saved</span><button class="primary" type="button" id="save">Save &amp; publish</button></div>
 <input type="file" id="file" accept="image/jpeg,image/png,image/webp" hidden>
@@ -582,17 +601,68 @@ function renderAdmin(cfg) {
     const f = $("#file").files[0]; $("#file").value = "";
     if (f && pick) pick(f);
   });
-  function choose(frame, keepPng, done) {
+  // Crop: drag to move, slider / wheel to zoom. Resolves to a JPEG blob, or null if cancelled.
+  function cropper(src, aspect, round) {
+    return new Promise(async (resolve, reject) => {
+      const bmp = await createImageBitmap(src).catch(() => null);
+      if (!bmp) return reject(new Error("Could not read that photo. Try a JPG or PNG."));
+      const dlg = $("#crop"), stage = $("#cropStage"), cv = $("#cropCanvas"), zoom = $("#cropZoom"), dpr = 2;
+      const W = Math.min(window.innerWidth - 60, 440), H = Math.round(W / aspect);
+      stage.style.width = W + "px"; stage.style.height = H + "px"; stage.classList.toggle("round", !!round);
+      cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + "px"; cv.style.height = H + "px";
+      const base = Math.max(W / bmp.width, H / bmp.height);
+      let z = 1, x = 0, y = 0, drag = null, done = false;
+      const clamp = () => { const s = base * z, mx = (bmp.width * s - W) / 2, my = (bmp.height * s - H) / 2; x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+      const draw = () => {
+        clamp(); const ctx = cv.getContext("2d"), s = base * z * dpr;
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cv.width, cv.height);
+        ctx.drawImage(bmp, cv.width / 2 + x * dpr - bmp.width * s / 2, cv.height / 2 + y * dpr - bmp.height * s / 2, bmp.width * s, bmp.height * s);
+      };
+      zoom.value = "1"; zoom.oninput = () => { z = +zoom.value; draw(); };
+      cv.onpointerdown = (e) => { drag = { sx: e.clientX, sy: e.clientY, x, y }; cv.setPointerCapture(e.pointerId); };
+      cv.onpointermove = (e) => { if (!drag) return; x = drag.x + e.clientX - drag.sx; y = drag.y + e.clientY - drag.sy; draw(); };
+      cv.onpointerup = cv.onpointercancel = () => { drag = null; };
+      cv.onwheel = (e) => { e.preventDefault(); z = Math.min(4, Math.max(1, z * (e.deltaY < 0 ? 1.08 : 1 / 1.08))); zoom.value = String(z); draw(); };
+      const finish = (ok) => {
+        if (done) return; done = true; if (dlg.open) dlg.close();
+        if (!ok) return resolve(null);
+        const s = base * z, sw = W / s, sh = H / s, sx = bmp.width / 2 - x / s - sw / 2, sy = bmp.height / 2 - y / s - sh / 2;
+        const k = Math.min(1, 1600 / Math.max(sw, sh)), out = el("canvas", { width: Math.round(sw * k), height: Math.round(sh * k) });
+        out.getContext("2d").drawImage(bmp, sx, sy, sw, sh, 0, 0, out.width, out.height);
+        out.toBlob(resolve, "image/jpeg", 0.88);
+      };
+      $("#cropOk").onclick = () => finish(true);
+      $("#cropCancel").onclick = () => finish(false);
+      dlg.oncancel = (e) => { e.preventDefault(); finish(false); };
+      draw(); dlg.showModal();
+    });
+  }
+  async function upload(frame, blob, done) {
+    frame.classList.add("loading");
+    try {
+      const r = await api("/admin/api/media", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
+      done(r.url); mark(); render();
+    } catch (e) { alert(e.message); }
+    finally { frame.classList.remove("loading"); }
+  }
+  // Pick a new photo. Logos (keepPng) skip cropping; photos get the crop step.
+  function choose(frame, keepPng, done, aspect, round) {
     pick = async (f) => {
-      frame.classList.add("loading");
       try {
-        const blob = await shrink(f, keepPng);
-        const r = await api("/admin/api/media", { method: "POST", headers: { "Content-Type": blob.type }, body: blob });
-        done(r.url); mark(); render();
+        const blob = keepPng ? await shrink(f, true) : await cropper(f, aspect || 1, round);
+        if (blob) await upload(frame, blob, done);
       } catch (e) { alert(e.message); }
-      finally { frame.classList.remove("loading"); }
     };
     $("#file").click();
+  }
+  // Re-crop a photo that is already uploaded.
+  async function recrop(frame, url, aspect, round, done) {
+    if (!url) return alert("Add a photo first, then you can crop it.");
+    try {
+      const src = await (await fetch(url)).blob();
+      const blob = await cropper(src, aspect, round);
+      if (blob) await upload(frame, blob, done);
+    } catch (e) { alert(e.message || "Could not open that photo."); }
   }
   let pickPdf = null;
   $("#pdf").addEventListener("change", () => { const f = $("#pdf").files[0]; $("#pdf").value = ""; if (f && pickPdf) pickPdf(f); });
@@ -613,7 +683,11 @@ function renderAdmin(cfg) {
     document.querySelectorAll("[data-f]").forEach((i) => { i.value = site[i.dataset.f] || ""; i.oninput = () => { site[i.dataset.f] = i.value; mark(); }; });
     document.querySelectorAll("[data-img]").forEach((f) => {
       paint(f.querySelector(".box"), site.images[f.dataset.img]);
-      f.onclick = () => choose(f, !!f.dataset.png, (u) => { site.images[f.dataset.img] = u; });
+      f.onclick = () => choose(f, !!f.dataset.png, (u) => { site.images[f.dataset.img] = u; }, +f.dataset.aspect || 1, !!f.dataset.round);
+    });
+    document.querySelectorAll("[data-crop]").forEach((b) => b.onclick = () => {
+      const f = document.querySelector('[data-img="' + b.dataset.crop + '"]');
+      recrop(f, site.images[b.dataset.crop], +f.dataset.aspect || 1, !!f.dataset.round, (u) => { site.images[b.dataset.crop] = u; });
     });
     document.querySelectorAll("[data-clear]").forEach((b) => b.onclick = () => { site.images[b.dataset.clear] = ""; mark(); render(); });
     document.querySelectorAll("[data-s]").forEach((c) => { c.checked = !!site.sections[c.dataset.s]; c.onchange = () => { site.sections[c.dataset.s] = c.checked; mark(); }; });
@@ -647,7 +721,7 @@ function renderAdmin(cfg) {
     site.gallery.forEach((g, i) => {
       const box = el("div", { className: "box", textContent: "Tap to choose photo" }); paint(box, g.img);
       const fr = el("div", { className: "frame" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
-      fr.onclick = () => choose(fr, false, (u) => { g.img = u; });
+      fr.onclick = () => choose(fr, false, (u) => { g.img = u; }, 4 / 5);
       const cap = el("input", { type: "text", value: g.caption || "", placeholder: "Caption" }); cap.oninput = () => { g.caption = cap.value; mark(); };
       const url = el("input", { type: "text", value: g.url || "", placeholder: "Link (optional) https://" }); url.oninput = () => { g.url = url.value; mark(); };
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.gallery.length) return; [site.gallery[i], site.gallery[j]] = [site.gallery[j], site.gallery[i]]; mark(); render(); };
@@ -655,6 +729,7 @@ function renderAdmin(cfg) {
         el("div", { className: "tools" }, [
           el("button", { type: "button", className: "small", textContent: "←", onclick: () => move(-1) }),
           el("button", { type: "button", className: "small", textContent: "→", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: "Crop", onclick: () => recrop(fr, g.img, 4 / 5, false, (u) => { g.img = u; }) }),
           el("button", { type: "button", className: "small danger", textContent: "Remove", onclick: () => { site.gallery.splice(i, 1); mark(); render(); } }),
         ])]));
     });
@@ -680,11 +755,12 @@ function renderAdmin(cfg) {
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.reviews.length) return; [site.reviews[i], site.reviews[j]] = [site.reviews[j], site.reviews[i]]; mark(); render(); };
       const box = el("div", { className: "box", textContent: "Tap to add their home (optional)" }); paint(box, r.img);
       const fr = el("div", { className: "frame round" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
-      fr.onclick = () => choose(fr, false, (u) => { r.img = u; });
+      fr.onclick = () => choose(fr, false, (u) => { r.img = u; }, 1, true);
       rv.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Review" }), q, el("label", { textContent: "Name" }), n, el("label", { textContent: "Stars" }), st,
         el("div", { className: "tools" }, [
           el("button", { type: "button", className: "small", textContent: "\u2191", onclick: () => move(-1) }),
           el("button", { type: "button", className: "small", textContent: "\u2193", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: "Crop", onclick: () => recrop(fr, r.img, 1, true, (u) => { r.img = u; }) }),
           el("button", { type: "button", className: "small", textContent: "Remove photo", onclick: () => { r.img = ""; mark(); render(); } }),
           el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { site.reviews.splice(i, 1); mark(); render(); } }),
         ])]));
@@ -694,7 +770,7 @@ function renderAdmin(cfg) {
     site.guides.forEach((g, i) => {
       const box = el("div", { className: "box", textContent: "Tap to add a cover photo" }); paint(box, g.image);
       const fr = el("div", { className: "frame" }, [box, el("div", { className: "busy", textContent: "Uploading…" })]);
-      fr.onclick = () => choose(fr, false, (u) => { g.image = u; });
+      fr.onclick = () => choose(fr, false, (u) => { g.image = u; }, 4 / 5);
       const f = (k, lbl, ph) => { const x = el(k === "blurb" ? "textarea" : "input", { value: g[k] || "", placeholder: ph || "" }); if (k !== "blurb") x.type = "text"; x.oninput = () => { g[k] = x.value; mark(); }; return [el("label", { textContent: lbl }), x]; };
       const move = (d) => { const j = i + d; if (j < 0 || j >= site.guides.length) return; [site.guides[i], site.guides[j]] = [site.guides[j], site.guides[i]]; mark(); render(); };
       const cat = el("select", {}, [el("option", { value: "area", textContent: "Local guides carousel" }), el("option", { value: "newbuild", textContent: "New construction carousel" }), el("option", { value: "relocation", textContent: "Moving to / from Colorado carousel" })]);
@@ -714,6 +790,7 @@ function renderAdmin(cfg) {
         el("div", { className: "tools" }, [
           el("button", { type: "button", className: "small", textContent: "←", onclick: () => move(-1) }),
           el("button", { type: "button", className: "small", textContent: "→", onclick: () => move(1) }), el("span", { className: "sp" }),
+          el("button", { type: "button", className: "small", textContent: "Crop", onclick: () => recrop(fr, g.image, 4 / 5, false, (u) => { g.image = u; }) }),
           el("button", { type: "button", className: "small", textContent: "Remove photo", onclick: () => { g.image = ""; mark(); render(); } }),
           el("button", { type: "button", className: "small danger", textContent: "Delete", onclick: () => { if (confirm("Delete this guide?")) { site.guides.splice(i, 1); mark(); render(); } } }),
         ])]));
@@ -733,7 +810,7 @@ function renderAdmin(cfg) {
     if (site.gallery.length >= 12) return alert("The gallery holds up to 12 photos.");
     const g = { img: "", caption: "", url: "" };
     const tmp = el("div");
-    choose(tmp, false, (u) => { g.img = u; site.gallery.push(g); });
+    choose(tmp, false, (u) => { g.img = u; site.gallery.push(g); }, 4 / 5);
   };
   $("#save").onclick = async () => {
     const pending = site.gallery.filter((g) => !g.img).length;
