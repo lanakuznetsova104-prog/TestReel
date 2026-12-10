@@ -273,9 +273,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .slide-body h3 { font:600 1.35rem/1.25 var(--serif); margin:0; color:var(--ink); }
   .slide-body p { color:var(--muted); margin:0; font-size:.93rem; }
   .solid.slim { margin-top:auto; padding:14px; }
-  .arrow { display:none; position:absolute; top:38%; width:40px; height:40px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.92); color:var(--ink); font-size:1.6rem; line-height:1; padding:0; }
+  .arrow { display:block; position:absolute; top:38%; z-index:3; width:36px; height:36px; cursor:pointer; box-shadow:0 2px 8px rgba(0,20,50,.18); border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.92); color:var(--ink); font-size:1.6rem; line-height:1; padding:0; }
   .arrow.prev { left:6px; } .arrow.next { right:6px; }
-  @media (hover:hover) and (min-width:600px) { .arrow { display:block; } }
+  @media (min-width:600px) { .arrow { width:40px; height:40px; } }
   .dots { display:flex; justify-content:center; gap:8px; margin-top:12px; }
   .dot { width:7px; height:7px; border-radius:50%; border:0; padding:0; background:var(--line); }
   .dot[aria-current="true"] { background:var(--ink); width:20px; border-radius:4px; transition:width .2s; }
@@ -561,18 +561,21 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     }
     // Guides and gallery: drift slowly and continuously; stop while a mouse hovers or a finger touches.
     const SPEED = 24; // pixels per second
-    let pos = null, last = 0, drifting = false, endWait = 0;
-    const setDrift = (on) => { if (on === drifting) return; drifting = on; track.style.scrollSnapType = on ? "none" : ""; if (on) pos = track.scrollLeft; };
+    // No snapping on these: snapping is what yanked the cards back when someone clicked or touched.
+    track.style.scrollSnapType = "none";
+    let pos = track.scrollLeft, last = 0, wasIdle = false, endWait = 0;
     const frame = (t) => {
       const dt = last ? Math.min(t - last, 100) : 0; last = t;
-      if (idle()) {
-        setDrift(true);
+      const now = idle();
+      if (now && !wasIdle) pos = track.scrollLeft; // pick up from wherever the visitor left it
+      wasIdle = now;
+      if (now) {
         const max = track.scrollWidth - track.clientWidth;
         if (pos >= max - 1) {
           if (!endWait) endWait = t + 1500;
-          else if (t >= endWait) { endWait = 0; pos = 0; track.scrollTo({ left: 0, behavior: "smooth" }); pause(1200); }
+          else if (t >= endWait) { endWait = 0; pos = 0; wasIdle = false; track.scrollTo({ left: 0, behavior: "smooth" }); pause(1200); }
         } else { pos = Math.min(max, pos + (SPEED * dt) / 1000); track.scrollLeft = pos; }
-      } else setDrift(false);
+      }
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
