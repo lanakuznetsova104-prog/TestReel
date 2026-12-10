@@ -86,13 +86,16 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       return safeUrl(v.url) ? link(v.url, v.caption || "Watch the video", "Opens in a new tab") : "";
     })
     .join("");
-  const galleryCards = site.gallery
-    .filter((g) => imgUrl(g.img))
-    .map((g) => {
-      const inner = `<img src="${esc(imgUrl(g.img))}" alt="${esc(g.caption || "Luxury home")}" loading="lazy">${g.caption ? `<span class="gcap">${esc(g.caption)}</span>` : ""}`;
-      return safeUrl(g.url) ? `<a class="gitem" href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener">${inner}</a>` : `<figure class="gitem">${inner}</figure>`;
+  // Gallery: swipeable photo slider.
+  const galleryPics = site.gallery.filter((g) => imgUrl(g.img));
+  const galleryCards = galleryPics
+    .map((g, i) => {
+      const inner = `<img src="${esc(imgUrl(g.img))}" alt="${esc(g.caption || "Luxury home")}"${i ? ' loading="lazy"' : ""}>${g.caption ? `<span class="gcap">${esc(g.caption)}</span>` : ""}`;
+      const attrs = `class="gitem gslide" aria-roledescription="slide" aria-label="${i + 1} of ${galleryPics.length}"`;
+      return safeUrl(g.url) ? `<a ${attrs} href="${esc(safeUrl(g.url))}" target="_blank" rel="noopener">${inner}</a>` : `<figure ${attrs}>${inner}</figure>`;
     })
     .join("");
+  const galleryMany = galleryPics.length > 1;
 
   // Guides: Instagram-style swipe carousels (local areas + new construction).
   // Each slide links to the website and opens the gated guide download.
@@ -199,16 +202,16 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .top .tagline { color:var(--accent); font:600 .74rem/1.6 var(--sans); letter-spacing:.2em; text-transform:uppercase; margin-top:6px; }
   .motto .ph { white-space:nowrap; }
   .tagline .tl { display:block; white-space:nowrap; }
-  .motto { margin:10px auto 0; max-width:330px; color:#fff; font:italic 400 1.25rem/1.4 var(--serif); }
+  .motto { margin:10px auto 0; color:#fff; font:italic 400 clamp(1rem, 4.6vw, 1.25rem)/1.45 var(--serif); text-align:center; }
+  .motto .ml { display:block; white-space:nowrap; }
   .socials { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
   .soc { width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.35); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:background .2s, border-color .2s; }
   .soc:hover { background:rgba(255,255,255,.1); border-color:var(--accent); }
   .soc svg { width:20px; height:20px; }
-  .gallery { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:18px; }
-  .gitem { position:relative; display:block; margin:0; border-radius:4px; overflow:hidden; color:#fff; text-decoration:none; }
-  .gallery .gitem:first-child { grid-column:1 / -1; }
+  .gitem { position:relative; display:block; margin:0; border-radius:6px; overflow:hidden; color:#fff; text-decoration:none; }
+  .gslide { flex:0 0 84%; scroll-snap-align:center; box-shadow:0 2px 10px rgba(0,20,50,.08); }
+  .carousel.single .gslide { flex-basis:100%; }
   .gitem img { width:100%; aspect-ratio:4/5; object-fit:cover; display:block; transition:transform .6s; }
-  .gallery .gitem:first-child img { aspect-ratio:3/2; }
   .gitem:hover img { transform:scale(1.03); }
   .gcap { position:absolute; inset:auto 0 0 0; padding:36px 12px 10px; font:600 1.05rem/1.2 var(--serif); background:linear-gradient(to top, rgba(0,12,30,.72), rgba(0,12,30,0)); }
   header { text-align:center; margin-bottom:32px; }
@@ -361,7 +364,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${imgUrl(site.images.logo) ? `<img class="signature" src="${esc(imgUrl(site.images.logo))}" alt="${esc(site.name)}">` : `<h1>${esc(site.name)}</h1>`}
     ${site.brand && !imgUrl(site.images.logo) ? `<p class="brand">${esc(site.brand)}</p>` : ""}
     <p class="tagline">${String(site.tagline || "").split(" · ").map((t, i) => `<span class="tl">${i === 0 ? `&middot; ${esc(t)} &middot;` : esc(t)}</span>`).join("")}</p>
-    ${site.motto ? `<p class="motto">${String(site.motto).split(/(?<=\.)\s+/).map((t) => `<span class="ph">${esc(t)}</span>`).join(" ")}</p>` : ""}
+    ${site.motto ? (() => { const ph = String(site.motto).split(/(?<=\.)\s+/).filter(Boolean); const last = ph.length > 1 ? ph.pop() : "";
+      return `<p class="motto"><span class="ml">${ph.map((t) => `<span class="ph">${esc(t)}</span>`).join(" ")}</span>${last ? `<span class="ml">${esc(last)}</span>` : ""}</p>`; })() : ""}
     ${socialIcons ? `<nav class="socials" aria-label="Social media">${socialIcons}</nav>` : ""}
   </header>
 
@@ -369,7 +373,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${site.links.map((l) => link(l.url, l.label, l.sub, l.highlight)).join("")}
   </nav>
 
-  ${S.gallery && galleryCards ? `<section aria-labelledby="gal"><h2 id="gal">${esc(site.galleryTitle || "The Collection")}</h2><div class="gallery">${galleryCards}</div></section>` : ""}
+  ${S.gallery && galleryCards ? `<section aria-labelledby="gal"><h2 id="gal">${esc(site.galleryTitle || "The Collection")}</h2><div class="carousel gallery${galleryMany ? "" : " single"}"><div class="track" aria-roledescription="carousel" aria-label="Photo gallery">${galleryCards}</div>${galleryMany ? `<button type="button" class="arrow prev" aria-label="Previous photo" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next photo" data-dir="1">&#8250;</button>` : ""}</div>${galleryMany ? `<div class="dots">${galleryPics.map((g, i) => `<button type="button" class="dot" aria-label="Show photo ${i + 1}" data-slide="${i}"${i === 0 ? ' aria-current="true"' : ""}></button>`).join("")}</div>` : ""}</section>` : ""}
 
   ${S.videos && videoCards ? `<section aria-labelledby="vid"><h2 id="vid">${esc(site.videosTitle || "Watch")}</h2><div class="videos">${videoCards}</div></section>` : ""}
 

@@ -382,6 +382,9 @@ test("editor: upload photo, save links/socials/gallery, page shows them, unsafe 
   site.videos = [{ url: "https://youtube.com/shorts/abcdefghijk", caption: "Castle Pines tour" }, { url: "https://www.instagram.com/reel/xyz", caption: "Reel" }, { url: "javascript:x" }];
   const saved = await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
   assert.equal(saved.status, 200);
+  const stale = await runWorker(new Request("https://bot/admin/api/site", { method: "PUT", headers: { ...auth, "Content-Type": "application/json" }, body: JSON.stringify(site) }), env);
+  assert.equal(stale.status, 409);                                            // an old editor copy can't overwrite newer changes
+  Object.assign(site, { savedAt: (await saved.json()).site.savedAt });
 
   const html = await (await runWorker(new Request("https://bot/"), env)).text();
   assert.ok(html.includes(`src="${url}"`));                                   // uploaded headshot
@@ -390,6 +393,7 @@ test("editor: upload photo, save links/socials/gallery, page shows them, unsafe 
   assert.doesNotMatch(html, /javascript:/);
   assert.match(html, /Search Homes/);
   assert.match(html, /Castle Pines &lt;b&gt;Estate&lt;\/b&gt;/);              // caption escaped
+  assert.match(html, /class="carousel gallery single"/);                     // gallery is a slider
   assert.match(html, /youtube-nocookie\.com\/embed\/abcdefghijk/);     // YouTube Short embedded
   assert.match(html, /class="video tall"/);
   assert.match(html, /href="https:\/\/www\.instagram\.com\/reel\/xyz"/); // other links become a button
@@ -497,7 +501,7 @@ test("relocation: side-by-side guides, roles, keyword trigger, FUB tags", async 
   assert.match(html, /Moving To or From Colorado\?/);
   assert.equal((html.match(/class="pcard"/g) || []).length, 2);
   assert.match(html, /Relocating to Colorado/);
-  assert.match(html, /class="motto"><span class="ph">Local roots\.<\/span> <span class="ph">Global reach\.<\/span>/);
+  assert.match(html, /class="motto"><span class="ml"><span class="ph">Local roots\.<\/span><\/span><span class="ml">Global reach\.<\/span>/);
   const area = (t) => DEFAULT_GUIDES[guideForText(DEFAULT_GUIDES, t)]?.area;
   assert.equal(area("moving to colorado"), "Moving to Colorado");
   assert.equal(area("Moving out of Colorado"), "Moving Out of Colorado");
@@ -551,4 +555,18 @@ test("out-of-state agent request -> FUB Referral Out with destination, timing, p
   assert.match(html, /Anything else you want Lana to know\?/);
   assert.match(fub.description, /Note: Two dogs, need a yard\./);
   assert.doesNotMatch(fub.message, /not-a-choice/);
+});
+
+test("old separate new-construction cards fold into the one complete guide; edited ones are kept", async () => {
+  const { defaultSite, sanitizeSite, collapseOldNewBuilds } = await import("../src/site.js");
+  const { DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES };
+  const d = defaultSite(cfg);
+  const oldCards = ["New Construction", "Castle Rock New Builds", "Parker New Builds", "Build a Custom Home"].map((area) => ({ area, title: area + " Guide", category: "newbuild" }));
+  const saved = sanitizeSite({ guides: [{ area: "Parker", title: "Parker Living Guide" }, ...oldCards, { area: "Moving to Colorado", title: "Moving", category: "relocation" }] }, d);
+  const out = collapseOldNewBuilds(saved, d);
+  assert.deepEqual(out.guides.map((g) => g.category), ["area", "newbuild", "relocation"]);
+  assert.equal(out.guides[1].title, "The Complete Guide to New Construction South of Denver");
+  saved.guides[2].url = "https://files.example/castle-rock.pdf";                  // she added a PDF: leave her cards alone
+  assert.equal(collapseOldNewBuilds(saved, d).guides.filter((g) => g.category === "newbuild").length, 4);
 });

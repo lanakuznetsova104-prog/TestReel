@@ -229,6 +229,7 @@ export function sanitizeSite(input, defaults) {
       }))
       .filter((g) => g.area && g.title),
     sections: Object.fromEntries(Object.keys(d.sections).map((k) => [k, k in sections ? !!sections[k] : d.sections[k]])),
+    savedAt: Number(i.savedAt) > 0 ? Math.floor(Number(i.savedAt)) : 0, // when last saved: guards against overwriting newer changes
   };
 }
 // Link buttons may point to a website, or be a mailto:/tel: button.
@@ -239,13 +240,27 @@ function safeSocialOrHttps(u) {
   return safeHttps(s);
 }
 
+// The 8 separate new-construction cards were replaced by one complete guide. A page saved
+// before that (or re-saved from an editor tab opened before it) still lists the old cards:
+// fold them into the one guide, but only while they are untouched defaults (no photo or PDF).
+const OLD_NEWBUILDS = new Set(["New Construction", "Castle Rock New Builds", "Castle Pines New Builds", "Parker New Builds", "Lone Tree New Builds", "Littleton New Builds", "Aurora New Builds", "Build a Custom Home"]);
+export function collapseOldNewBuilds(site, defaults) {
+  const old = site.guides.filter((g) => g.category === "newbuild");
+  const one = defaults.guides.find((g) => g.category === "newbuild");
+  if (old.length < 2 || !one || !old.every((g) => OLD_NEWBUILDS.has(g.area) && !g.image && !g.url)) return site;
+  const at = site.guides.findIndex((g) => g.category === "newbuild");
+  const rest = site.guides.filter((g) => g.category !== "newbuild");
+  rest.splice(site.guides.slice(0, at).filter((g) => g.category !== "newbuild").length, 0, { ...one });
+  return { ...site, guides: rest };
+}
+
 export async function loadSite(kv, cfg) {
   const d = defaultSite(cfg);
   if (!kv) return d;
   const raw = await kv.get(SITE_KEY).catch(() => null);
   if (!raw) return d;
   try {
-    return sanitizeSite(JSON.parse(raw), d);
+    return collapseOldNewBuilds(sanitizeSite(JSON.parse(raw), d), d);
   } catch {
     return d;
   }
@@ -327,7 +342,11 @@ export async function handleSiteRoutes(request, env, cfg) {
     const body = await request.json().catch(() => null);
     if (!body) return Response.json({ error: "Bad data" }, { status: 400 });
     const before = await loadSite(kv, cfg);
-    const site = sanitizeSite(body, defaults);
+    // Refuse to overwrite changes saved after this editor loaded the page (another tab,
+    // another device, or a direct update). A stale KV read only ever looks older, so it passes.
+    if ((before.savedAt || 0) > (Number(body.savedAt) || 0))
+      return Response.json({ error: "Your page was changed somewhere else after you opened the editor (another tab, your phone, or an update from Claude). Reload this page to get the latest version, then make your change again.", conflict: true }, { status: 409 });
+    const site = sanitizeSite({ ...body, savedAt: Math.max(Date.now(), (before.savedAt || 0) + 1) }, defaults);
     await kv.put(SITE_KEY, JSON.stringify(site));
     // Delete photos that were replaced or removed.
     const keep = new Set(mediaIds(site));
@@ -820,7 +839,8 @@ function renderAdmin(cfg) {
       site = r.site; dirty = false; render();
       $("#status").textContent = "Saved. Live within a minute.";
     } catch (e) {
-      $("#status").textContent = e.message;
+      $("#status").textContent = e.status === 409 ? "Not saved: reload the editor" : e.message;
+      if (e.status === 409) alert(e.message);
       if (e.status === 401) { $("#app").hidden = true; $("#savebar").hidden = true; $("#login").hidden = false; }
     } finally { $("#save").disabled = false; }
   };
