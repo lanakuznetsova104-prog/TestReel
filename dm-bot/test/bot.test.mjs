@@ -505,7 +505,7 @@ test("monthly news sign-up -> FUB tagged Monthly News", async () => {
 
 test("out-of-state agent request -> FUB Referral Out with destination, timing, price", async () => {
   const calls = installFetch(HOT);
-  const body = { name: "Pat Mover", email: "p@example.com", phone: "303-555-0101", moving_to: "Austin, TX", timeframe: "3–6 months", price: "$600K–$800K", plan: "Buying", selling: "Yes", address: "123 Main St, Castle Rock, CO 80104", priorities: ["Local market expert", "Fast-acting", "not-a-choice"], via: "facebook" };
+  const body = { name: "Pat Mover", email: "p@example.com", phone: "303-555-0101", moving_to: "Austin, TX", timeframe: "3–6 months", price: "$600K–$800K", plan: "Buying", selling: "Yes", address: "123 Main St, Castle Rock, CO 80104", priorities: ["Local market expert", "Fast-acting", "not-a-choice"], note: "Two dogs, need a yard.", via: "facebook" };
   const bad = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify({ ...body, moving_to: "" }) }));
   assert.equal(bad.status, 400);
   const noAddr = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify({ ...body, address: "" }) }));
@@ -525,6 +525,9 @@ test("out-of-state agent request -> FUB Referral Out with destination, timing, p
   assert.match(html, /Request a trusted agent in your new state/);
   assert.match(html, /Are you selling your Colorado home\?/);
   assert.match(html, /What matters most in your agent\?/);
-  assert.equal((html.match(/name="priority"/g) || []).length, 10);
+  assert.equal((html.match(/name="priority"/g) || []).length, 15);
+  assert.match(html, /I trust you, Lana/);
+  assert.match(html, /Anything else you want Lana to know\?/);
+  assert.match(fub.description, /Note: Two dogs, need a yard\./);
   assert.doesNotMatch(fub.message, /not-a-choice/);
 });

@@ -311,13 +311,14 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .pbody .solid.slim { width:100%; padding:11px 8px; }
   .ref-link { background:none; border:0; padding:0; color:var(--ink); font:600 .8rem/1.35 var(--sans); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:3px; cursor:pointer; }
   .chips { border:0; padding:0; margin:0 0 16px; min-width:0; }
-  .chips .opt { display:inline; font-weight:400; text-transform:none; letter-spacing:0; color:var(--muted, #6b7280); margin-left:6px; }
+  .lbl .opt { display:inline; font-weight:400; text-transform:none; letter-spacing:0; color:var(--muted, #6b7280); margin-left:6px; }
   .chip-row { display:flex; flex-wrap:wrap; gap:7px; margin-top:8px; }
   .chip { position:relative; cursor:pointer; }
   .chip input { position:absolute; opacity:0; width:1px; height:1px; }
   .chip span { display:inline-block; padding:7px 12px; border:1px solid #d8d2c4; border-radius:999px; background:#f6f4ef; color:var(--ink); font-size:.84rem; line-height:1.2; transition:background .15s, color .15s, border-color .15s; }
   .chip input:checked + span { background:var(--ink); color:#fff; border-color:var(--ink); }
   .chip input:checked + span::before { content:"\\2713\\00a0"; }
+  .chip.trust span { border-style:dashed; border-color:#b8975a; }
   .chip input:focus-visible + span { outline:2px solid #b8975a; outline-offset:2px; }
   .chk { display:flex; gap:10px; align-items:center; font-size:.92rem; margin:4px 0 16px; color:var(--ink); }
   .chk input { width:18px; height:18px; accent-color:var(--ink); }
@@ -498,12 +499,13 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
           <select id="r-price" name="price" required><option value="" disabled selected>Choose a range</option>${opts(BUDGETS)}</select></div>
       </div>
       <fieldset class="field chips"><legend class="lbl">What matters most in your agent? <span class="opt">Pick any</span></legend>
-        <div class="chip-row">${AGENT_PRIORITIES.map((x) => `<label class="chip"><input type="checkbox" name="priority" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}</div></fieldset>
+        <div class="chip-row">${AGENT_PRIORITIES.map((x) => `<label class="chip"><input type="checkbox" name="priority" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}<label class="chip trust"><input type="checkbox" name="priority" value="${TRUST_PICK}" data-trust><span>Not sure, I trust you, ${esc((site.name || "").split(" ")[0] || "Lana")}</span></label></div></fieldset>
       <div class="field"><label class="lbl" for="r-plan">Buying or renting there?</label>
         <select id="r-plan" name="plan" required><option value="" disabled selected>Choose one</option>${opts(REF_PLANS)}</select></div>
       <div class="field"><label class="lbl" for="r-sell">Are you selling your Colorado home?</label>
         <select id="r-sell" name="selling" required><option value="" disabled selected>Choose one</option>${opts(SELL_OPTS)}</select></div>
       <div class="field" id="r-addr-wrap" hidden><label class="lbl" for="r-addr">Colorado home address</label><input type="text" id="r-addr" name="address" maxlength="160" autocomplete="street-address" placeholder="Street, city, ZIP"></div>
+      <div class="field"><label class="lbl" for="r-note">Anything else you want ${esc((site.name || "").split(" ")[0] || "Lana")} to know? <span class="opt">Optional</span></label><textarea id="r-note" name="note" maxlength="500" rows="3"></textarea></div>
       <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button type="submit" class="solid">Request my agent</button>
       <p class="err" id="ref-err" role="alert"></p>
@@ -579,6 +581,11 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   const syncSell = () => { const v = rf.elements.selling.value, a = rf.elements.address;
     document.getElementById("r-addr-wrap").hidden = !v || v === "No"; a.required = v === "Yes"; };
   rf.elements.selling.addEventListener("change", syncSell);
+  // "I trust you" clears the other picks, and any other pick clears it.
+  rf.querySelectorAll("input[name=priority]").forEach((cb) => cb.addEventListener("change", () => {
+    if (!cb.checked) return;
+    rf.querySelectorAll("input[name=priority]").forEach((o) => { if (o !== cb && (cb.hasAttribute("data-trust") || o.hasAttribute("data-trust"))) o.checked = false; });
+  }));
   rf.addEventListener("submit", async (e) => {
     e.preventDefault();
     const err = document.getElementById("ref-err"); err.textContent = "";
@@ -655,7 +662,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 // Channels the link page can be opened from (Follow Up Boss tag "Via X").
 export const VIA = { instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok", youtube: "YouTube", linkedin: "LinkedIn", pinterest: "Pinterest", email: "Email", qr: "QR Code", website: "Website", text: "Text" };
 export const LEAD_SOURCE = "Link in Bio";
-export const AGENT_PRIORITIES = ["Local market expert", "Years of experience", "Patient & explains", "Fast-acting", "Strong negotiator", "Quick to respond", "Luxury expertise", "First-time buyers", "Investment savvy", "Family & schools"];
+export const AGENT_PRIORITIES = ["Local market expert", "Years of experience", "Patient & explains", "Fast-acting", "Strong negotiator", "Quick to respond", "Luxury expertise", "First-time buyers", "Investment savvy", "Family & schools", "Acreage & land", "Mountain homes", "Waterfront", "Has a team"];
+export const TRUST_PICK = "Not sure, trusts Lana to choose";
 export const SELL_OPTS = ["Yes", "No", "Thinking about it"];
 export const REF_PLANS = ["Buying", "Renting first", "Not sure yet"];
 
@@ -698,7 +706,8 @@ export function parseReferral(data) {
   const c = (v, n) => String(v ?? "").trim().slice(0, n);
   const r = { name: c(data.name, 80), email: c(data.email, 120), phone: c(data.phone, 30), moving_to: c(data.moving_to, 100),
     timeframe: c(data.timeframe, 40), price: c(data.price, 40), plan: c(data.plan, 40), selling: SELL_OPTS.find((o) => o.toLowerCase() === String(data.selling || "").trim().toLowerCase()) || "", address: c(data.address, 160),
-    priorities: [...new Set((Array.isArray(data.priorities) ? data.priorities : [data.priority]).filter((x) => AGENT_PRIORITIES.includes(x)))],
+    priorities: [...new Set((Array.isArray(data.priorities) ? data.priorities : [data.priority]).filter((x) => AGENT_PRIORITIES.includes(x) || x === TRUST_PICK))],
+    note: c(data.note, 500),
     via: VIA[String(data.via || "").toLowerCase()] || "" };
   if (!r.name) return { error: "name required" };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) return { error: "valid email required" };
@@ -713,7 +722,7 @@ export function parseReferral(data) {
 
 export function referralSummary(r) {
   return [`Name: ${r.name}`, `Email: ${r.email}`, `Phone: ${r.phone}`, `Moving to: ${r.moving_to}`, `When: ${r.timeframe}`,
-    `Price point: ${r.price}`, `Buying or renting: ${r.plan}`, `Wants in an agent: ${r.priorities.length ? r.priorities.join(", ") : "No preference given"}`, `Selling Colorado home: ${r.selling}`, ...(r.address ? [`Colorado home address: ${r.address}`] : []), ...(r.via ? [`Came from: ${r.via}`] : [])].join("\n");
+    `Price point: ${r.price}`, `Buying or renting: ${r.plan}`, `Wants in an agent: ${r.priorities.length ? r.priorities.join(", ") : "No preference given"}`, ...(r.note ? [`Note: ${r.note}`] : []), `Selling Colorado home: ${r.selling}`, ...(r.address ? [`Colorado home address: ${r.address}`] : []), ...(r.via ? [`Came from: ${r.via}`] : [])].join("\n");
 }
 
 export function buildFubReferralEvent(r) {
