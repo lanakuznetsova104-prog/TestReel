@@ -1,18 +1,17 @@
-name = "lana-links-bot"
+name = "lana-links"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Photos and logo (public/img) are served as static files. They are kept out of git
-# because the GitHub repo is public; they upload with `wrangler deploy`.
-[assets]
-directory = "public"
+# Photos and logo (public/img) are kept out of git because the GitHub repo is public.
+# They live in BOT_KV under "asset:img/<file>" and the worker serves them at /img/<file>.
+# Upload / refresh them with:  npm run upload-img
 
 # Conversation memory, duplicate protection, human-takeover pauses.
 # Create with: npx wrangler kv namespace create BOT_KV   (paste the id below)
 [[kv_namespaces]]
 binding = "BOT_KV"
-id = "REPLACE_WITH_KV_ID"
+id = "547de314d9cb44cfab886e4d3d9c8b9c"
 
 [vars]
 AGENT_NAME = "Lana Kuznetsova"
@@ -52,29 +51,8 @@ CLAUDE_MODEL = "claude-opus-5-5"
 CLAUDE_EFFORT = "low"
 HUMAN_PAUSE_HOURS = "12"
 BOT_PAUSED = "false"
-GUIDES = '''[
- {"area": "Castle Pines", "keywords": "castle pines", "title": "Castle Pines Living Guide", "blurb": "Golf, open space, master-planned communities and what homes cost.", "url": ""},
- {"area": "Castle Rock", "keywords": "castle rock", "title": "Castle Rock Living Guide", "blurb": "Neighborhoods, trails, downtown dining and a market snapshot.", "url": ""},
- {"area": "Highlands Ranch", "keywords": "highlands ranch", "title": "Highlands Ranch Living Guide", "blurb": "Rec centers, trails, neighborhoods and what homes cost.", "url": ""},
- {"area": "Greenwood Village", "keywords": "greenwood village, greenwood", "title": "Greenwood Village Living Guide", "blurb": "Commute, amenities, neighborhoods and a market snapshot.", "url": ""},
- {"area": "Englewood", "keywords": "englewood, inglewood", "title": "Englewood Living Guide", "blurb": "Walkable neighborhoods, light rail, local shops and home values.", "url": ""},
- {"area": "Lone Tree", "keywords": "lone tree", "title": "Lone Tree Living Guide", "blurb": "Park Meadows, light rail, newer communities and a market snapshot.", "url": ""},
- {"area": "Parker", "keywords": "parker", "title": "Parker Living Guide", "blurb": "Historic Mainstreet, trails, neighborhoods and what homes cost.", "url": ""},
- {"area": "Littleton", "keywords": "littleton", "title": "Littleton Living Guide", "blurb": "Historic downtown, parks, light rail and neighborhood prices.", "url": ""},
- {"area": "Denver", "keywords": "denver", "title": "Denver Living Guide", "blurb": "City neighborhoods, lifestyle, commute and a market snapshot.", "url": ""},
- {"area": "Centennial", "keywords": "centennial", "title": "Centennial Living Guide", "blurb": "Neighborhoods, parks, commute and a market snapshot.", "url": ""},
- {"area": "Aurora", "keywords": "aurora", "title": "Aurora Living Guide", "blurb": "Neighborhoods, Southlands, reservoirs and a market snapshot.", "url": ""},
- {"area": "New Construction", "keywords": "new build, new builds, new construction, new home, new homes", "title": "New Construction Buyer's Guide", "blurb": "How buying from a builder works, incentives, upgrades and why to bring your own agent to your first visit.", "url": "", "category": "newbuild"},
- {"area": "Castle Rock New Builds", "keywords": "castle rock new build, castle rock new construction, new build castle rock, new construction castle rock", "title": "Castle Rock New Construction Guide", "blurb": "Communities like Crystal Valley Ranch, Montaine and Terrain: builders, price ranges and amenities.", "url": "", "category": "newbuild"},
- {"area": "Castle Pines New Builds", "keywords": "castle pines new build, castle pines new construction, new build castle pines, new construction castle pines", "title": "Castle Pines New Construction Guide", "blurb": "The Canyons and other new communities: builders, lot sizes and what homes cost.", "url": "", "category": "newbuild"},
- {"area": "Parker New Builds", "keywords": "parker new build, parker new construction, new build parker, new construction parker", "title": "Parker New Construction Guide", "blurb": "Trails at Crowfoot and more: builders, floor plans and price ranges.", "url": "", "category": "newbuild"},
- {"area": "Lone Tree New Builds", "keywords": "lone tree new build, lone tree new construction, new build lone tree, new construction lone tree", "title": "Lone Tree New Construction Guide", "blurb": "RidgeGate and nearby: newer homes near light rail and Park Meadows.", "url": "", "category": "newbuild"},
- {"area": "Littleton New Builds", "keywords": "littleton new build, littleton new construction, new build littleton, new construction littleton", "title": "Littleton New Construction Guide", "blurb": "Sterling Ranch, Solstice and more: builders, trails and price ranges.", "url": "", "category": "newbuild"},
- {"area": "Aurora New Builds", "keywords": "aurora new build, aurora new construction, new build aurora, new construction aurora", "title": "Aurora New Construction Guide", "blurb": "The Aurora Highlands, Harmony, Sky Ranch and more: builders and price ranges.", "url": "", "category": "newbuild"},
- {"area": "Moving to Colorado", "keywords": "moving to colorado, move to colorado, relocating to colorado, relocate to colorado, relocating, relocation, moving to denver, relocating to denver", "title": "Moving to Colorado Relocation Guide", "blurb": "Where to live south of Denver, cost of living, schools, commutes and how to buy from out of state.", "url": "", "category": "relocation"},
- {"area": "Moving Out of Colorado", "keywords": "moving out of colorado, leaving colorado, moving from colorado, moving out of state, relocating out of state, moving to another state", "title": "Moving Out of Colorado Guide", "blurb": "Selling here and buying there: timing both moves, and a trusted agent in your new city through the Sotheby's International Realty global network.", "url": "", "category": "relocation"},
- {"area": "Build a Custom Home", "keywords": "custom home, custom build, build a home, build my home, build a house", "title": "Custom Home Building Guide", "blurb": "Finding land, choosing a builder, budgets, timelines and financing a build.", "url": "", "category": "newbuild"}
-]'''
+# Guides: built into src/linkpage.js (DEFAULT_GUIDES) and edited in /admin.
+# (Too large for a Cloudflare text variable.)
 
 # Secrets (never put these above). Set each with: npx wrangler secret put NAME
 #   ADMIN_PASSWORD (for the /admin page editor), ANTHROPIC_API_KEY, META_APP_SECRET, META_PAGE_TOKEN, META_VERIFY_TOKEN, FUB_API_KEY, RESEND_API_KEY

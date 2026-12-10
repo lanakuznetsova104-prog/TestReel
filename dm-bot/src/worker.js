@@ -211,6 +211,16 @@ export default {
 
     if (request.method === "GET" && url.pathname === "/health") return Response.json({ ok: true });
 
+    // Built-in photos and logo (public/img), stored in KV by `npm run upload-img`.
+    if (request.method === "GET" && url.pathname.startsWith("/img/")) {
+      const file = url.pathname.slice(5);
+      const type = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", svg: "image/svg+xml" }[file.split(".").pop().toLowerCase()];
+      if (!/^[\w.-]+$/.test(file) || !type || !env.BOT_KV) return new Response("Not found", { status: 404 });
+      const body = await env.BOT_KV.get(`asset:img/${file}`, { type: "arrayBuffer" });
+      if (!body) return new Response("Not found", { status: 404 });
+      return new Response(body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+    }
+
     // Link-in-bio page.
     if (request.method === "GET" && url.pathname === "/") {
       const cfg = config(env);

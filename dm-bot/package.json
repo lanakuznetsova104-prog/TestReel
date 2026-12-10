@@ -7,7 +7,9 @@
     "test": "test"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "upload-img": "node scripts/upload-img.mjs",
+    "deploy": "wrangler deploy && node scripts/upload-img.mjs"
   },
   "keywords": [],
   "author": "",
