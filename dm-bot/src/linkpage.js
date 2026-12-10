@@ -539,17 +539,19 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     dotEls.forEach((d) => d.addEventListener("click", () => go(Number(d.dataset.slide))));
     car.querySelectorAll(".arrow").forEach((a) => a.addEventListener("click", () => go(current() + Number(a.dataset.dir))));
     // Auto-slide every few seconds while the carousel is on screen; loops back to the start.
-    // Stops for good once the visitor swipes, taps or clicks it (they are in control then).
-    if (slides.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let visible = false, stopped = false;
-    const stop = () => { stopped = true; };
-    ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) => car.addEventListener(ev, stop, { passive: true }));
-    dotEls.forEach((d) => d.addEventListener("click", stop));
-    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.6 }).observe(car);
+    // A swipe or tap pauses it; it picks up again a few seconds after the visitor lets go.
+    if (slides.length < 2) return;
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let visible = false, pausedUntil = 0, holding = false;
+    const pause = () => { pausedUntil = Date.now() + 7000; };
+    ["pointerdown", "touchstart"].forEach((ev) => car.addEventListener(ev, () => { holding = true; pause(); }, { passive: true }));
+    ["pointerup", "pointercancel", "touchend", "touchcancel"].forEach((ev) => car.addEventListener(ev, () => { holding = false; pause(); }, { passive: true }));
+    ["wheel", "keydown"].forEach((ev) => car.addEventListener(ev, pause, { passive: true }));
+    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.3 }).observe(car);
     setInterval(() => {
-      if (stopped || !visible || document.hidden) return;
-      const c = current();
-      if (c >= slides.length - 1) track.scrollTo({ left: 0, behavior: "smooth" }); else go(c + 1);
+      if (holding || Date.now() < pausedUntil || !visible || document.hidden) return;
+      const c = current(), behavior = calm ? "auto" : "smooth";
+      if (c >= slides.length - 1) track.scrollTo({ left: 0, behavior }); else { const el = slides[c + 1]; track.scrollBy({ left: mid(el), behavior }); }
     }, 3500);
   });
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
