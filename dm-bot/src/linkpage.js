@@ -490,7 +490,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
         <div class="field"><label class="lbl" for="r-time">When?</label>
           <select id="r-time" name="timeframe" required><option value="" disabled selected>Choose a timeframe</option>${opts(TIMEFRAMES)}</select></div>
         <div class="field"><label class="lbl" for="r-price">Price point there</label>
-          <select id="r-price" name="price" required><option value="" disabled selected>Choose a range</option>${opts(BUDGETS)}</select></div>
+          <input type="text" id="r-price" name="price" required maxlength="40" placeholder="e.g. $750,000" autocomplete="off"></div>
       </div>
       <fieldset class="field chips"><legend class="lbl">What matters most in your agent? <span class="opt">Pick any</span></legend>
         <div class="chip-row">${AGENT_PRIORITIES.map((x) => `<label class="chip"><input type="checkbox" name="priority" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}<label class="chip trust"><input type="checkbox" name="priority" value="${TRUST_PICK}" data-trust><span>Not sure, I trust you, ${esc((site.name || "").split(" ")[0] || "Lana")}</span></label></div></fieldset>
@@ -707,7 +707,8 @@ export function parseReferral(data) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) return { error: "valid email required" };
   if (r.phone.replace(/\D/g, "").length < 7) return { error: "valid phone required" };
   if (!r.moving_to) return { error: "where are you moving?" };
-  if (!TIMEFRAMES.includes(r.timeframe) || !BUDGETS.includes(r.price) || !REF_PLANS.includes(r.plan)) return { error: "choose timeframe, price and plan" };
+  if (!TIMEFRAMES.includes(r.timeframe) || !REF_PLANS.includes(r.plan)) return { error: "choose timeframe and plan" };
+  if (!r.price) return { error: "price point required" };
   if (!r.selling) return { error: "are you selling your Colorado home?" };
   if (r.selling === "Yes" && !r.address) return { error: "Colorado home address required" };
   if (r.selling === "No") r.address = "";
@@ -721,7 +722,7 @@ export function referralSummary(r) {
 
 export function buildFubReferralEvent(r) {
   const [firstName, ...rest] = r.name.split(/\s+/);
-  const tags = ["Link in Bio", "Relocation", "Moving Out of Colorado", "Referral", "Referral Out", `Timeframe: ${r.timeframe}`, `Budget: ${r.price}`];
+  const tags = ["Link in Bio", "Relocation", "Moving Out of Colorado", "Referral", "Referral Out", `Timeframe: ${r.timeframe}`];
   if (r.selling === "Yes") tags.push("Seller");
   if (r.selling === "Thinking about it") tags.push("Possible Seller");
   if (r.via) tags.push(`Via ${r.via}`);

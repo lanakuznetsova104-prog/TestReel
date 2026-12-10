@@ -526,7 +526,7 @@ test("monthly news sign-up -> FUB tagged Monthly News", async () => {
 
 test("out-of-state agent request -> FUB Referral Out with destination, timing, price", async () => {
   const calls = installFetch(HOT);
-  const body = { name: "Pat Mover", email: "p@example.com", phone: "303-555-0101", moving_to: "Austin, TX", timeframe: "3–6 months", price: "$600K–$800K", plan: "Buying", selling: "Yes", address: "123 Main St, Castle Rock, CO 80104", priorities: ["Local market expert", "Fast-acting", "not-a-choice"], note: "Two dogs, need a yard.", via: "facebook" };
+  const body = { name: "Pat Mover", email: "p@example.com", phone: "303-555-0101", moving_to: "Austin, TX", timeframe: "3–6 months", price: "$750,000", plan: "Buying", selling: "Yes", address: "123 Main St, Castle Rock, CO 80104", priorities: ["Local market expert", "Fast-acting", "not-a-choice"], note: "Two dogs, need a yard.", via: "facebook" };
   const bad = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify({ ...body, moving_to: "" }) }));
   assert.equal(bad.status, 400);
   const noAddr = await runWorker(new Request("https://bot/referral", { method: "POST", body: JSON.stringify({ ...body, address: "" }) }));
@@ -535,7 +535,7 @@ test("out-of-state agent request -> FUB Referral Out with destination, timing, p
   assert.equal(ok.status, 200);
   const fub = JSON.parse(calls.find((c) => c.url.startsWith("https://api.followupboss.com/")).body);
   assert.equal(fub.source, "Link in Bio");
-  assert.match(fub.message, /Austin, TX · 3–6 months · \$600K–\$800K · Buying · wants: Local market expert, Fast-acting · also selling in Colorado: 123 Main St, Castle Rock/);
+  assert.match(fub.message, /Austin, TX · 3–6 months · \$750,000 · Buying · wants: Local market expert, Fast-acting · also selling in Colorado: 123 Main St, Castle Rock/);
   assert.equal(fub.property.street, "123 Main St, Castle Rock, CO 80104");
   for (const t of ["Referral Out", "Moving Out of Colorado", "Seller", "Via Facebook"]) assert.ok(fub.person.tags.includes(t), t);
   const { renderLinkPage, DEFAULT_GUIDES } = await import("../src/linkpage.js");
