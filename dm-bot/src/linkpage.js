@@ -262,10 +262,10 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .slide-media.plain { aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; background:radial-gradient(circle at 30% 20%, rgba(255,255,255,.08), transparent 60%), var(--ink); }
   .slide-media.plain::before { content:""; position:absolute; inset:14px; border:1px solid var(--accent); opacity:.6; }
   .slide-area { position:absolute; left:20px; right:20px; bottom:16px; z-index:1; color:#fff; font:600 1.9rem/1.1 var(--serif); letter-spacing:.01em; }
-  /* A cover photo sits behind a navy haze; the city name stays big, centered and framed. */
+  /* A cover photo sits sharp behind a see-through navy layer; the city name stays big, centered and framed. */
   .slide-media.photo img, .pmedia.photo img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
   .slide-media.photo::after, .pmedia.plain.photo::after { content:""; display:block; position:absolute; inset:0; z-index:0;
-    background:linear-gradient(rgba(0,30,66,.52), rgba(0,24,54,.66)); -webkit-backdrop-filter:blur(1.5px); backdrop-filter:blur(1.5px); }
+    background:linear-gradient(rgba(0,30,66,.46), rgba(0,24,54,.6)); }
   .slide-media.plain::before, .pmedia.plain::before { z-index:1; }
   .slide-media.photo .slide-area, .pmedia.photo span { text-shadow:0 2px 14px rgba(0,10,30,.55); }
   .slide-media.plain .slide-area { position:relative; z-index:2; text-align:center; font-size:1.85rem; padding:0 36px; }
