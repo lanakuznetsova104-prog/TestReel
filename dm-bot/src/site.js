@@ -220,7 +220,7 @@ export function sanitizeSite(input, defaults) {
         area: clip(g?.area, 60),
         title: clip(g?.title, 100),
         blurb: clip(g?.blurb, 300),
-        keywords: clip(g?.keywords, 200).toLowerCase(),
+        keywords: clip(g?.keywords, 600).toLowerCase(),
         image: safeImg(g?.image),
         learnUrl: safeHttps(g?.learnUrl),
         url: safePdf(g?.url), // the PDF: only revealed after registration

@@ -290,9 +290,8 @@ test("guide keyword matching", () => {
   assert.equal(guideForText(g, "what is the market like in castle rock right now"), -1); // long question -> AI
   const all = DEFAULT_GUIDES;
   assert.equal(all.filter((x) => !x.category || x.category === "area").length, 11);
-  assert.equal(all[guideForText(all, "castle rock new build")].title, "Castle Rock New Construction Guide");
-  assert.equal(all[guideForText(all, "NEW BUILD")].title, "New Construction Buyer's Guide");
-  assert.equal(all[guideForText(all, "custom home")].title, "Custom Home Building Guide");
+  assert.equal(all.filter((x) => x.category === "newbuild").length, 1);          // one complete new-construction guide
+  for (const t of ["castle rock new build", "NEW BUILD", "custom home", "parker new construction"]) assert.equal(all[guideForText(all, t)].title, "The Complete Guide to New Construction South of Denver", t);
   assert.equal(all[guideForText(all, "Castle Rock")].title, "Castle Rock Living Guide");
   assert.equal(all[guideForText(all, "Highlands Ranch")].area, "Highlands Ranch");
   assert.equal(all[guideForText(all, "inglewood pls")].area, "Englewood");
@@ -325,8 +324,9 @@ test("link page has blog, Lana Life, guides; ?guide opens form", async () => {
   assert.match(html, /I plan to use the builder&#39;s lender/);
   assert.match(html, /Just researching for now/);
   const def = await (await runWorker(new Request("https://bot/"), { ...ENV, GUIDES: "" })).text();
-  assert.match(def, /New Construction &amp; Custom Homes/);           // default guides include new builds
-  assert.match(def, /Castle Rock New Construction Guide/);
+  assert.match(def, /<h2 id="newbuilds">New Construction<\/h2>/);       // default guides include new builds
+  assert.match(def, /The Complete Guide to New Construction South of Denver/);
+  assert.match(def, /class="carousel single"/);                         // one block, no arrows
   assert.doesNotMatch(html, /output=embed/);                          // no map embeds
   assert.match(html, /src="\/img\/signature-white\.png"/);      // white signature on navy header
   assert.match(html, /The Lana Collection/);

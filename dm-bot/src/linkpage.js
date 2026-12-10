@@ -55,16 +55,9 @@ export const DEFAULT_GUIDES = [
   {"area": "Denver", "keywords": "denver", "title": "Denver Living Guide", "blurb": "City neighborhoods, lifestyle, commute and a market snapshot.", "url": ""},
   {"area": "Centennial", "keywords": "centennial", "title": "Centennial Living Guide", "blurb": "Neighborhoods, parks, commute and a market snapshot.", "url": ""},
   {"area": "Aurora", "keywords": "aurora", "title": "Aurora Living Guide", "blurb": "Neighborhoods, Southlands, reservoirs and a market snapshot.", "url": ""},
-  {"area": "New Construction", "keywords": "new build, new builds, new construction, new home, new homes", "title": "New Construction Buyer's Guide", "blurb": "How buying from a builder works, incentives, upgrades and why to bring your own agent to your first visit.", "url": "", "category": "newbuild"},
-  {"area": "Castle Rock New Builds", "keywords": "castle rock new build, castle rock new construction, new build castle rock, new construction castle rock", "title": "Castle Rock New Construction Guide", "blurb": "Communities like Crystal Valley Ranch, Montaine and Terrain: builders, price ranges and amenities.", "url": "", "category": "newbuild"},
-  {"area": "Castle Pines New Builds", "keywords": "castle pines new build, castle pines new construction, new build castle pines, new construction castle pines", "title": "Castle Pines New Construction Guide", "blurb": "The Canyons and other new communities: builders, lot sizes and what homes cost.", "url": "", "category": "newbuild"},
-  {"area": "Parker New Builds", "keywords": "parker new build, parker new construction, new build parker, new construction parker", "title": "Parker New Construction Guide", "blurb": "Trails at Crowfoot and more: builders, floor plans and price ranges.", "url": "", "category": "newbuild"},
-  {"area": "Lone Tree New Builds", "keywords": "lone tree new build, lone tree new construction, new build lone tree, new construction lone tree", "title": "Lone Tree New Construction Guide", "blurb": "RidgeGate and nearby: newer homes near light rail and Park Meadows.", "url": "", "category": "newbuild"},
-  {"area": "Littleton New Builds", "keywords": "littleton new build, littleton new construction, new build littleton, new construction littleton", "title": "Littleton New Construction Guide", "blurb": "Sterling Ranch, Solstice and more: builders, trails and price ranges.", "url": "", "category": "newbuild"},
-  {"area": "Aurora New Builds", "keywords": "aurora new build, aurora new construction, new build aurora, new construction aurora", "title": "Aurora New Construction Guide", "blurb": "The Aurora Highlands, Harmony, Sky Ranch and more: builders and price ranges.", "url": "", "category": "newbuild"},
+  {"area": "New Construction South of Denver", "keywords": "new build, new builds, new construction, new home, new homes, castle rock new build, castle rock new construction, new build castle rock, new construction castle rock, castle pines new build, castle pines new construction, new build castle pines, new construction castle pines, parker new build, parker new construction, new build parker, new construction parker, lone tree new build, lone tree new construction, new build lone tree, new construction lone tree, littleton new build, littleton new construction, new build littleton, new construction littleton, aurora new build, aurora new construction, new build aurora, new construction aurora, custom home, custom build, build a home, build my home, build a house, south denver new construction, new construction south of denver, new construction guide", "title": "The Complete Guide to New Construction South of Denver", "blurb": "Every new-build community south of Denver in one guide: Castle Rock, Castle Pines, Parker, Lone Tree, Littleton and Aurora. Builders, price ranges, current incentives, and building a custom home.", "url": "", "category": "newbuild"},
   {"area": "Moving to Colorado", "keywords": "moving to colorado, move to colorado, relocating to colorado, relocate to colorado, relocating, relocation, moving to denver, relocating to denver", "title": "Moving to Colorado Relocation Guide", "blurb": "Where to live south of Denver, cost of living, schools, commutes and how to buy from out of state.", "url": "", "category": "relocation"},
   {"area": "Moving Out of Colorado", "keywords": "moving out of colorado, leaving colorado, moving from colorado, moving out of state, relocating out of state, moving to another state", "title": "Moving Out of Colorado Guide", "blurb": "Selling here and buying there: timing both moves, and a trusted agent in your new city through the Sotheby's International Realty global network.", "url": "", "category": "relocation"},
-  {"area": "Build a Custom Home", "keywords": "custom home, custom build, build a home, build my home, build a house", "title": "Custom Home Building Guide", "blurb": "Finding land, choosing a builder, budgets, timelines and financing a build.", "url": "", "category": "newbuild"},
 ];
 
 const SHOWN_STATUSES = new Set(["active", "coming soon", "coming_soon", "open house", "new", ""]);
@@ -125,7 +118,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     return `<section aria-labelledby="${id}">
     <h2 id="${id}">${title}</h2>
     <p class="section-sub">${sub}</p>
-    <div class="carousel">
+    <div class="carousel${many ? "" : " single"}">
       <div class="track" aria-roledescription="carousel" aria-label="${title}">${list.map((g) => slide(g, learnText)).join("")}</div>
       ${many ? `<button type="button" class="arrow prev" aria-label="Previous" data-dir="-1">&#8249;</button><button type="button" class="arrow next" aria-label="Next" data-dir="1">&#8250;</button>` : ""}
     </div>
@@ -258,6 +251,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .carousel { position:relative; margin:18px -22px 0; }
   .track { display:flex; gap:14px; overflow-x:auto; scroll-snap-type:x mandatory; padding:4px 22px 8px; scroll-padding:0 22px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
   .track::-webkit-scrollbar { display:none; }
+  .carousel.single .slide { flex-basis:100%; }
   .slide { flex:0 0 84%; scroll-snap-align:center; background:var(--paper); border:1px solid var(--line); border-radius:6px; overflow:hidden; display:flex; flex-direction:column; box-shadow:0 2px 10px rgba(0,20,50,.06); }
   .slide-media { position:relative; aspect-ratio:4/5; background:var(--ink); }
   .slide-media img { width:100%; height:100%; object-fit:cover; display:block; }
@@ -393,7 +387,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
   ${S.relocation ? pair(relGuides) : ""}
 
-  ${S.newbuilds ? carousel(newGuides, "newbuilds", "New Construction &amp; Custom Homes", "New-build communities by area, builder incentives and building your own home", "Explore new homes") : ""}
+  ${S.newbuilds ? carousel(newGuides, "newbuilds", "New Construction", "One complete guide to every new-build community south of Denver", "Explore new homes") : ""}
 
   ${S.listings && listingCards ? `<section aria-labelledby="listings"><h2 id="listings">Featured Homes</h2>${listingCards}</section>` : ""}
 
@@ -615,7 +609,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     if (/relocating/i.test(role) || (g && g.category === "relocation"))
       return ["Welcome to Colorado", "You're one step closer to calling Colorado home", guideLine + follow];
     if (/new construction/i.test(role) || (g && g.category === "newbuild"))
-      return ["Your new home starts here", area && area !== "New Construction" ? "You're one step closer to your brand-new home in " + area : "You're one step closer to your brand-new home", guideLine + follow];
+      return ["Your new home starts here", area && !/new construction/i.test(area) ? "You're one step closer to your brand-new home in " + area : "You're one step closer to your brand-new home", guideLine + follow];
     if (role === "Selling")
       return ["Let's make your move", "You're one step closer to your next chapter", guideLine + "I'll be in touch about your home and your question."];
     if (g)
