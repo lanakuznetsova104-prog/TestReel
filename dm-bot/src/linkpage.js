@@ -203,7 +203,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .top h1 { color:#fff; }
   .top .brand { color:var(--accent); }
   .top .tagline { color:var(--accent); font:600 .74rem/1.6 var(--sans); letter-spacing:.2em; text-transform:uppercase; margin-top:6px; }
-  .nw { white-space:nowrap; }
+  .motto .ph { white-space:nowrap; }
+  .tagline .tl { display:block; white-space:nowrap; }
   .motto { margin:10px auto 0; max-width:330px; color:#fff; font:italic 400 1.25rem/1.4 var(--serif); }
   .socials { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
   .soc { width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.35); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:background .2s, border-color .2s; }
@@ -351,8 +352,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     ${imgUrl(site.images.headshot) ? `<img class="avatar" src="${esc(imgUrl(site.images.headshot))}" alt="${esc(site.name)}">` : ""}
     ${imgUrl(site.images.logo) ? `<img class="signature" src="${esc(imgUrl(site.images.logo))}" alt="${esc(site.name)}">` : `<h1>${esc(site.name)}</h1>`}
     ${site.brand && !imgUrl(site.images.logo) ? `<p class="brand">${esc(site.brand)}</p>` : ""}
-    <p class="tagline">${String(site.tagline || "").split(" · ").map((t) => `<span class="nw">${esc(t)}</span>`).join(" · ")}</p>
-    ${site.motto ? `<p class="motto">${esc(site.motto)}</p>` : ""}
+    <p class="tagline">${String(site.tagline || "").split(" · ").map((t, i) => `<span class="tl">${i === 0 ? `&middot; ${esc(t)} &middot;` : esc(t)}</span>`).join("")}</p>
+    ${site.motto ? `<p class="motto">${String(site.motto).split(/(?<=\.)\s+/).map((t) => `<span class="ph">${esc(t)}</span>`).join(" ")}</p>` : ""}
     ${socialIcons ? `<nav class="socials" aria-label="Social media">${socialIcons}</nav>` : ""}
   </header>
 

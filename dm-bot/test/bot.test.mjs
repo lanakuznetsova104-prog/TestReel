@@ -476,7 +476,7 @@ test("relocation: side-by-side guides, roles, keyword trigger, FUB tags", async 
   assert.match(html, /Moving To or From Colorado\?/);
   assert.equal((html.match(/class="pcard"/g) || []).length, 2);
   assert.match(html, /Relocating to Colorado/);
-  assert.match(html, /class="motto">Local roots\. Global reach\./);
+  assert.match(html, /class="motto"><span class="ph">Local roots\.<\/span> <span class="ph">Global reach\.<\/span>/);
   const area = (t) => DEFAULT_GUIDES[guideForText(DEFAULT_GUIDES, t)]?.area;
   assert.equal(area("moving to colorado"), "Moving to Colorado");
   assert.equal(area("Moving out of Colorado"), "Moving Out of Colorado");
