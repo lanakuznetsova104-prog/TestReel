@@ -582,3 +582,17 @@ test("local guides link to Lana's neighborhood pages; a link typed in the editor
   assert.equal(out[1].learnUrl, "https://example.com/mine");
   assert.equal(out[2].learnUrl, "");
 });
+
+test("returning visitor: tagged in Follow Up Boss, page has welcome-back prefill", async () => {
+  const { parseLead, buildFubLeadEvent, leadSummary, renderLinkPage, DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const { defaultSite } = await import("../src/site.js");
+  const base = { name: "Ann Buyer", email: "ann@example.com", phone: "303-555-0199", role: "Just curious", timeframe: "Just researching for now", question: "What are today's interest rates?" };
+  const { lead } = parseLead({ ...base, returning: "1" });
+  assert.ok(buildFubLeadEvent(lead).person.tags.includes("Returning Visitor"));
+  assert.match(leadSummary(lead), /Returning visitor: yes/);
+  assert.ok(!buildFubLeadEvent(parseLead(base).lead).person.tags.includes("Returning Visitor"));
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES };
+  const html = renderLinkPage(cfg, [], defaultSite(cfg));
+  assert.match(html, /id="welcome" hidden>Welcome back/);
+  assert.match(html, /name="returning"/);
+});

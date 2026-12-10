@@ -312,6 +312,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .pbody { padding:14px 12px 16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; flex:1; }
   .pbody p { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
   .pbody .solid.slim { width:100%; padding:11px 8px; }
+  .welcome { background:#f3efe6; border-left:3px solid var(--accent); padding:10px 12px; border-radius:8px; font-size:.92rem; color:var(--ink); margin:0 0 6px; }
   .ref-link { background:none; border:0; padding:0; color:var(--ink); font:600 .8rem/1.35 var(--sans); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:3px; cursor:pointer; }
   .chips { border:0; padding:0; margin:0 0 16px; min-width:0; }
   .lbl .opt { display:inline; font-weight:400; text-transform:none; letter-spacing:0; color:var(--muted, #6b7280); margin-left:6px; }
@@ -450,8 +451,10 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       <p class="eyebrow" id="reg-area"></p>
       <h2 id="reg-title">Get the guide</h2>
       <p class="section-sub">Tell me a little about you and the guide is yours.</p>
+      <p class="welcome" id="welcome" hidden>Welcome back, <span id="wb-name"></span>! Your details are filled in. <button type="button" class="ref-link" id="not-me">Not you?</button></p>
       <input type="hidden" name="guide">
       <input type="hidden" name="via">
+      <input type="hidden" name="returning">
       <div class="row">
         <div class="field"><label class="lbl" for="f-name">Name</label><input type="text" id="f-name" name="name" required maxlength="80" autocomplete="name"></div>
         <div class="field"><label class="lbl" for="f-phone">Phone</label><input type="tel" id="f-phone" name="phone" required maxlength="30" autocomplete="tel"></div>
@@ -535,6 +538,19 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     track.addEventListener("scroll", () => { const c = current(); dotEls.forEach((d, i) => d.setAttribute("aria-current", i === c ? "true" : "false")); }, { passive: true });
     dotEls.forEach((d) => d.addEventListener("click", () => go(Number(d.dataset.slide))));
     car.querySelectorAll(".arrow").forEach((a) => a.addEventListener("click", () => go(current() + Number(a.dataset.dir))));
+    // Auto-slide every few seconds while the carousel is on screen; loops back to the start.
+    // Stops for good once the visitor swipes, taps or clicks it (they are in control then).
+    if (slides.length < 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let visible = false, stopped = false;
+    const stop = () => { stopped = true; };
+    ["pointerdown", "touchstart", "wheel", "keydown"].forEach((ev) => car.addEventListener(ev, stop, { passive: true }));
+    dotEls.forEach((d) => d.addEventListener("click", stop));
+    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.6 }).observe(car);
+    setInterval(() => {
+      if (stopped || !visible || document.hidden) return;
+      const c = current();
+      if (c >= slides.length - 1) track.scrollTo({ left: 0, behavior: "smooth" }); else go(c + 1);
+    }, 3500);
   });
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
   const q = form.elements.question, otherWrap = document.getElementById("other-wrap");
@@ -547,7 +563,22 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     form.elements.budget.required = form.elements.lender.required = buying;
   };
   form.querySelectorAll("input[name=role]").forEach((x) => x.addEventListener("change", syncRole));
+  // Returning visitors: their name, phone and email are remembered on their own device only,
+  // so the form comes pre-filled and the lead is tagged as returning (no duplicate typing).
+  const ME = "lanaLinksMe";
+  const loadMe = () => { try { return JSON.parse(localStorage.getItem(ME) || "null"); } catch { return null; } };
+  const saveMe = (f) => { try { localStorage.setItem(ME, JSON.stringify({ name: f.elements.name.value.trim(), phone: f.elements.phone.value.trim(), email: f.elements.email.value.trim() })); } catch {} };
+  const fillMe = (f) => { const me = loadMe(); if (!me || !me.email) return false; for (const k of ["name", "phone", "email"]) if (!f.elements[k].value) f.elements[k].value = me[k] || ""; return me; };
+  document.getElementById("not-me").addEventListener("click", () => {
+    try { localStorage.removeItem(ME); } catch {}
+    for (const k of ["name", "phone", "email"]) form.elements[k].value = "";
+    form.elements.returning.value = ""; document.getElementById("welcome").hidden = true; form.elements.name.focus();
+  });
   const openReg = (id) => {
+    const me = fillMe(form);
+    form.elements.returning.value = me ? "1" : "";
+    document.getElementById("welcome").hidden = !me;
+    if (me) document.getElementById("wb-name").textContent = (me.name || "").split(/\\s+/)[0];
     const g = GUIDES.find((x) => String(x.id) === String(id));
     form.elements.guide.value = g ? g.id : "";
     document.getElementById("reg-area").textContent = g ? g.area : "";
@@ -580,7 +611,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     } catch { b.disabled = false; b.textContent = "Try again"; }
   });
   const refDlg = document.getElementById("ref"), rf = document.getElementById("ref-form");
-  document.querySelectorAll("[data-referral]").forEach((b) => b.addEventListener("click", () => refDlg.showModal()));
+  document.querySelectorAll("[data-referral]").forEach((b) => b.addEventListener("click", () => { fillMe(rf); refDlg.showModal(); }));
   document.querySelector("[data-close-ref]").addEventListener("click", () => refDlg.close());
   const syncSell = () => { const v = rf.elements.selling.value, a = rf.elements.address;
     document.getElementById("r-addr-wrap").hidden = !v || v === "No"; a.required = v === "Yes"; };
@@ -600,6 +631,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       if (!r.ok) throw new Error();
       const to = rf.elements.moving_to.value.trim();
       document.getElementById("ref-done-msg").textContent = "I'll personally connect you with a trusted agent in " + to + " and help with anything you need here." + (rf.elements.selling.value === "Yes" ? " I'll also be in touch about selling your Colorado home." : rf.elements.selling.value === "Thinking about it" ? " I'll also send you what your Colorado home could sell for." : "");
+      saveMe(rf);
       rf.hidden = true; document.getElementById("ref-done").hidden = false;
     } catch { b.disabled = false; b.textContent = "Request my agent"; err.textContent = "Something went wrong. Please try again."; }
   });
@@ -635,6 +667,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       const r = await fetch("/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
       const data = await r.json();
       if (!r.ok) throw new Error(data.error || "error");
+      saveMe(form);
       form.hidden = true; document.getElementById("done").hidden = false;
       const c = thanks(form.elements.guide.value, (form.querySelector("input[name=role]:checked") || {}).value || "", !!data.download_url);
       document.getElementById("done-eyebrow").textContent = c[0];
@@ -686,6 +719,7 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
     question: clip(data.question, 120),
     question_other: clip(data.question_other, 500),
     via: VIA[String(data.via || "").toLowerCase()] || "",
+    returning: data.returning === "1",
     guide: null,
   };
   if (!lead.name) return { error: "name required" };
@@ -782,6 +816,7 @@ export function leadSummary(lead) {
     `Question: ${lead.question}${lead.question === "Something else" && lead.question_other ? ` (${lead.question_other})` : ""}`,
     `Guide: ${lead.guide ? lead.guide.title : "(none, general question)"}`,
     ...(lead.via ? [`Came from: ${lead.via}`] : []),
+    ...(lead.returning ? ["Returning visitor: yes (has signed up on this page before)"] : []),
   ].join("\n");
 }
 
@@ -798,6 +833,7 @@ export function buildFubLeadEvent(lead) {
   if (lead.role !== "Moving out of Colorado")
     tags.push(lead.role === "Selling" ? "Seller" : lead.role === "Buying & selling" ? "Buyer/Seller" : lead.role === "Just curious" ? "Just Curious" : "Buyer");
   if (lead.via) tags.push(`Via ${lead.via}`);
+  if (lead.returning) tags.push("Returning Visitor");
   return {
     source: LEAD_SOURCE,
     system: "Listing DM Bot",
