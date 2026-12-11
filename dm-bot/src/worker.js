@@ -47,7 +47,7 @@ export function config(env) {
     model: env.CLAUDE_MODEL || "claude-opus-5-5",
     effort: env.CLAUDE_EFFORT || "low",
     timeoutMs: Number(env.REPLY_TIMEOUT_MS || 20000),
-    fubApiKey: env.FUB_API_KEY || "",
+    fubApiKey: (env.FUB_API_KEY || "").trim(),
     resendApiKey: env.RESEND_API_KEY || "",
     alertEmail: env.ALERT_EMAIL || "",
     alertFrom: env.ALERT_FROM || "Listing DM Bot <onboarding@resend.dev>",
@@ -205,6 +205,22 @@ export async function processEvent(ev, env, deps) {
   return { result, sent };
 }
 
+// Send to Follow Up Boss. Never lose a lead: if FUB refuses it (or no key is set),
+// keep a copy in KV for 90 days and remember the last result for /health.
+async function fubSend(env, cfg, event, kind) {
+  const now = new Date().toISOString();
+  try {
+    if (!cfg.fubApiKey) throw new Error("FUB_API_KEY not set");
+    await sendToFub(fetch, cfg, event);
+    await env.BOT_KV?.put("fub:last", JSON.stringify({ ok: true, at: now, kind }));
+  } catch (e) {
+    const msg = String(e.message || e).slice(0, 200);
+    console.log("fub_failed", msg);
+    await env.BOT_KV?.put("fub:last", JSON.stringify({ ok: false, at: now, kind, error: msg.replace(/[\w.+-]+@[\w.-]+/g, "[email]") })).catch(() => {});
+    await env.BOT_KV?.put(`fubfail:${now}:${crypto.randomUUID().slice(0, 8)}`, JSON.stringify(event), { expirationTtl: 90 * 86400 }).catch(() => {});
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -237,6 +253,11 @@ export default {
     }
 
     // Registration form on the link-in-bio page.
+    if (request.method === "GET" && url.pathname === "/status") {
+      const fub = JSON.parse((await env.BOT_KV?.get("fub:last")) || "null");
+      return Response.json({ ok: true, fub_key_set: Boolean(config(env).fubApiKey), fub_last: fub }, { headers: { "Cache-Control": "no-store" } });
+    }
+
     if (request.method === "POST" && url.pathname === "/lead") {
       const cfg = config(env);
       const { guides } = await loadSite(env.BOT_KV, cfg);
@@ -244,7 +265,7 @@ export default {
       if (!lead) return Response.json({ error }, { status: 400 });
       ctx.waitUntil(
         (async () => {
-          if (cfg.fubApiKey) await sendToFub(fetch, cfg, buildFubLeadEvent(lead)).catch((e) => console.log("fub_failed", e.message));
+          await fubSend(env, cfg, buildFubLeadEvent(lead), "lead");
           if (cfg.resendApiKey && cfg.alertEmail)
             await sendAlert(fetch, cfg, {
               subject: `New registration: ${lead.name}${lead.guide ? ` (${lead.guide.area} guide)` : ""}`,
@@ -261,7 +282,7 @@ export default {
       if (!ref) return Response.json({ error }, { status: 400 });
       ctx.waitUntil(
         (async () => {
-          if (cfg.fubApiKey) await sendToFub(fetch, cfg, buildFubReferralEvent(ref)).catch((e) => console.log("fub_failed", e.message));
+          await fubSend(env, cfg, buildFubReferralEvent(ref), "referral");
           if (cfg.resendApiKey && cfg.alertEmail)
             await sendAlert(fetch, cfg, { subject: `Agent referral request: ${ref.name} → ${ref.moving_to}`, text: referralSummary(ref) }).catch((e) => console.log("alert_failed", e.message));
         })()
@@ -275,7 +296,7 @@ export default {
       if (!sub) return Response.json({ error }, { status: 400 });
       ctx.waitUntil(
         (async () => {
-          if (cfg.fubApiKey) await sendToFub(fetch, cfg, buildFubSubscribeEvent(sub)).catch((e) => console.log("fub_failed", e.message));
+          await fubSend(env, cfg, buildFubSubscribeEvent(sub), "subscribe");
           if (cfg.resendApiKey && cfg.alertEmail)
             await sendAlert(fetch, cfg, { subject: `Monthly news sign-up: ${sub.name || sub.email}`, text: `Name: ${sub.name}\nEmail: ${sub.email}${sub.via ? `\nCame from: ${sub.via}` : ""}` }).catch((e) => console.log("alert_failed", e.message));
         })()
