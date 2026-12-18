@@ -89,6 +89,8 @@ export function defaultSite(cfg) {
       about: cfg.aboutImage || "",
       logo: cfg.logoUrl || "",
       brokerLogo: cfg.brokerLogoUrl || "",
+      upsize: cfg.upsizeImage ?? "/img/upsize.jpg",
+      downsize: cfg.downsizeImage ?? "/img/downsize.jpg",
     },
     socials: {
       instagram: cfg.socials?.instagram || "",
@@ -193,6 +195,8 @@ export function sanitizeSite(input, defaults) {
       about: "about" in images ? safeImg(images.about) : d.images.about,
       logo: "logo" in images ? safeImg(images.logo) : d.images.logo,
       brokerLogo: "brokerLogo" in images ? safeImg(images.brokerLogo) : d.images.brokerLogo,
+      upsize: "upsize" in images ? safeImg(images.upsize) : d.images.upsize,
+      downsize: "downsize" in images ? safeImg(images.downsize) : d.images.downsize,
     },
     socials: Object.fromEntries(SOCIALS.map(({ key }) => [key, safeSocial(key, key in socials ? socials[key] : d.socials[key])])),
     links: (Array.isArray(i.links) ? i.links : d.links)
@@ -276,7 +280,7 @@ export async function loadSite(kv, cfg) {
 }
 
 const mediaIds = (site) =>
-  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image), ...site.guides.map((g) => g.url), ...(site.reviews || []).map((r) => r.img)]
+  [site.images.headshot, site.images.about, site.images.logo, site.images.brokerLogo, site.images.upsize, site.images.downsize, ...site.gallery.map((g) => g.img), ...site.guides.map((g) => g.image), ...site.guides.map((g) => g.url), ...(site.reviews || []).map((r) => r.img)]
     .map((u) => /^\/media\/([a-f0-9-]{36})$/.exec(u || "")?.[1])
     .filter(Boolean);
 
@@ -475,8 +479,10 @@ function renderAdmin(cfg) {
       <div class="frame tall" data-img="about" data-aspect="1"><div class="box">Tap to add a second photo</div><div class="busy">Uploading…</div><div class="cap">Featured photo</div></div>
       <div class="frame" data-img="logo" data-png="1"><div class="box" style="background-color:var(--navy);background-size:contain;background-origin:content-box">Tap to add a logo (white PNG)</div><div class="busy">Uploading…</div><div class="cap">Signature logo</div></div>
       <div class="frame" data-img="brokerLogo" data-png="1"><div class="box" style="background-size:contain;background-origin:content-box;background-color:#fff">Tap to add your brand + brokerage logo</div><div class="busy">Uploading…</div><div class="cap">Brand + brokerage logo</div></div>
+      <div class="frame" data-img="upsize" data-aspect="1"><div class="box">Tap to add a photo</div><div class="busy">Uploading…</div><div class="cap">Upsizing card</div></div>
+      <div class="frame" data-img="downsize" data-aspect="1"><div class="box">Tap to add a photo</div><div class="busy">Uploading…</div><div class="cap">Downsizing card</div></div>
     </div>
-    <div class="tools" style="margin-top:10px"><button class="small" type="button" data-crop="headshot">Crop headshot</button> <button class="small" type="button" data-crop="about">Crop featured photo</button> <button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button> <button class="small danger" type="button" data-clear="brokerLogo">Remove brokerage logo</button></div>
+    <div class="tools" style="margin-top:10px"><button class="small" type="button" data-crop="headshot">Crop headshot</button> <button class="small" type="button" data-crop="about">Crop featured photo</button> <button class="small danger" type="button" data-clear="headshot">Remove headshot</button> <button class="small danger" type="button" data-clear="about">Remove featured photo</button> <button class="small danger" type="button" data-clear="logo">Remove logo</button> <button class="small danger" type="button" data-clear="brokerLogo">Remove brokerage logo</button> <button class="small" type="button" data-crop="upsize">Crop upsizing photo</button> <button class="small" type="button" data-crop="downsize">Crop downsizing photo</button> <button class="small danger" type="button" data-clear="upsize">Remove upsizing photo</button> <button class="small danger" type="button" data-clear="downsize">Remove downsizing photo</button></div>
   </section>
 
   <section class="card">

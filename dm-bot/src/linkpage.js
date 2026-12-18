@@ -433,7 +433,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <h2 id="sizers">Upsizing or Downsizing?</h2>
     <p class="section-sub">Whatever size your next chapter, I&#39;ll plan both moves so they line up.</p>
     <div class="pair">${["up", "down"].map((k) => `<article class="pcard">
-        <div class="pmedia plain"><span>${MOVES[k].area}</span></div>
+        ${(() => { const im = imgUrl(site.images[k === "up" ? "upsize" : "downsize"]); return `<div class="pmedia plain${im ? " photo" : ""}">${im ? `<img src="${esc(im)}" alt="" loading="lazy">` : ""}<span>${MOVES[k].area}</span></div>`; })()}
         <div class="pbody">
           <p>${esc(MOVES[k].blurb)}</p>
           <button type="button" class="solid slim" data-move="${k}">${MOVES[k].button}</button>
