@@ -499,7 +499,8 @@ test("relocation: side-by-side guides, roles, keyword trigger, FUB tags", async 
   const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES, tagline: "Global Real Estate Advisor", motto: "Local roots. Global reach." };
   const html = renderLinkPage(cfg, [], defaultSite(cfg));
   assert.match(html, /Moving To or From Colorado\?/);
-  assert.equal((html.match(/class="pcard"/g) || []).length, 2);
+  const rel = html.slice(html.indexOf('id="relocation"'), html.indexOf("</section>", html.indexOf('id="relocation"')));
+  assert.equal((rel.match(/class="pcard"/g) || []).length, 2);
   assert.match(html, /Relocating to Colorado/);
   assert.match(html, /class="motto"><span class="ml"><span class="ph">Local roots\.<\/span><\/span><span class="ml">Global reach\.<\/span>/);
   const area = (t) => DEFAULT_GUIDES[guideForText(DEFAULT_GUIDES, t)]?.area;
@@ -610,4 +611,23 @@ test("moving TO Colorado: agent request in their current state -> FUB Moving to 
   assert.equal(ev.property.state, undefined);
   assert.match(referralSummary(ref), /Moving from: Chicago, IL[\s\S]*Current home address: 12 Elm St/);
   assert.match(parseReferral({ ...base, timeframe: (await import("../src/linkpage.js")).TIMEFRAMES[1], selling: "Yes", address: "" }).error, /Current home address/);
+});
+
+test("upsizing / downsizing cards -> FUB Upsizer / Downsizer tag", async () => {
+  const { parseLead, buildFubLeadEvent, leadSummary, renderLinkPage, DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const { defaultSite } = await import("../src/site.js");
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES };
+  const html = renderLinkPage(cfg, [], defaultSite(cfg));
+  const a = html.indexOf('id="sizers"'), q = html.indexOf('id="ask"'), r = html.indexOf('id="reviews"');
+  assert.ok(a > 0 && (q < 0 || a > q) && (r < 0 || a < r), "sits after Have a Question?, before reviews");
+  assert.match(html, /data-move="up">Start planning/);
+  assert.match(html, /data-move="down">Start planning/);
+  const base = { name: "Ann Buyer", email: "ann@example.com", phone: "303-555-0199", role: "Buying & selling", timeframe: "3–6 months", budget: "", lender: "", question: "How much home can I afford?" };
+  const { BUDGETS, LENDER } = await import("../src/linkpage.js");
+  const up = parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "up" }).lead;
+  assert.ok(buildFubLeadEvent(up).person.tags.includes("Upsizer"));
+  assert.match(leadSummary(up), /Interested in: Upsizing/);
+  const down = parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "down" }).lead;
+  assert.ok(buildFubLeadEvent(down).person.tags.includes("Downsizer"));
+  assert.equal(parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "sideways" }).lead.move, "");
 });

@@ -126,7 +126,7 @@ export function defaultSite(cfg) {
       url: g.url || "",
       category: ["newbuild", "relocation"].includes(g.category) ? g.category : "area",
     })),
-    sections: { about: true, gallery: true, videos: true, guides: true, relocation: true, newbuilds: true, listings: true, question: true, reviews: true, newsletter: true },
+    sections: { about: true, gallery: true, videos: true, guides: true, relocation: true, newbuilds: true, listings: true, question: true, sizers: true, reviews: true, newsletter: true },
   };
 }
 
@@ -566,6 +566,7 @@ function renderAdmin(cfg) {
     <label class="check"><input type="checkbox" data-s="newbuilds"> New construction &amp; custom homes</label>
     <label class="check"><input type="checkbox" data-s="listings"> Featured listings (from your sheet)</label>
     <label class="check"><input type="checkbox" data-s="question"> "Have a question?" button</label>
+    <label class="check"><input type="checkbox" data-s="sizers"> Upsizing or Downsizing?</label>
     <label class="check"><input type="checkbox" data-s="reviews"> Reviews</label>
     <label class="check"><input type="checkbox" data-s="newsletter"> Monthly news sign-up</label>
   </section>

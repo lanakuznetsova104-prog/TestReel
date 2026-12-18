@@ -25,6 +25,12 @@ export const TIMEFRAMES = ["0–3 months", "3–6 months", "6–12 months", "12+
 export const BUDGETS = ["Under $400K", "$400K–$600K", "$600K–$800K", "$800K–$1M", "$1M–$1.5M", "$1.5M+", "Not sure yet"];
 export const LENDER = ["I have a lender", "I'd like a lender recommendation", "I plan to use the builder's lender", "Paying cash", "Not sure yet"];
 const BUYING = (role) => /buy|build|relocating to/i.test(role || "");
+// Upsizing / downsizing cards (between "Have a Question?" and the reviews).
+export const MOVES = {
+  up: { tag: "Upsizer", area: "Upsizing", title: "Let's plan your upsize", blurb: "More room to grow. I'll time your sale and purchase so you move once, not twice.", button: "Start planning" },
+  down: { tag: "Downsizer", area: "Downsizing", title: "Let's plan your downsize", blurb: "Less house, more life. I'll sell yours well and find the right-size next home.", button: "Start planning" },
+};
+
 export const QUESTIONS = [
   "What are today's interest rates?",
   "How much home can I afford?",
@@ -407,6 +413,18 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <div class="center"><button type="button" class="ghost" data-guide="">Ask a question</button></div>
   </section>` : ""}
 
+  ${S.sizers ? `<section aria-labelledby="sizers">
+    <h2 id="sizers">Upsizing or Downsizing?</h2>
+    <p class="section-sub">Whatever size your next chapter, I&#39;ll plan both moves so they line up.</p>
+    <div class="pair">${["up", "down"].map((k) => `<article class="pcard">
+        <div class="pmedia plain"><span>${MOVES[k].area}</span></div>
+        <div class="pbody">
+          <p>${esc(MOVES[k].blurb)}</p>
+          <button type="button" class="solid slim" data-move="${k}">${MOVES[k].button}</button>
+        </div>
+      </article>`).join("")}</div>
+  </section>` : ""}
+
   ${S.reviews && (site.reviews || []).length ? `<section aria-labelledby="reviews">
     <h2 id="reviews">${esc(site.reviewsTitle || "See What Others Are Saying")}</h2>
     <p class="section-sub">Real words from real clients</p>
@@ -454,6 +472,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       <p class="section-sub">Tell me a little about you and the guide is yours.</p>
       <p class="welcome" id="welcome" hidden>Welcome back, <span id="wb-name"></span>! Your details are filled in. <button type="button" class="ref-link" id="not-me">Not you?</button></p>
       <input type="hidden" name="guide">
+      <input type="hidden" name="move">
       <input type="hidden" name="via">
       <input type="hidden" name="returning">
       <div class="row">
@@ -613,8 +632,18 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     form.elements.guide.value = g ? g.id : "";
     document.getElementById("reg-area").textContent = g ? g.area : "";
     document.getElementById("reg-title").textContent = g ? g.title : "Ask me anything";
+    form.elements.move.value = "";
     dlg.showModal();
   };
+  const MOVES = ${JSON.stringify(MOVES).replace(/</g, "\\u003c")};
+  document.querySelectorAll("[data-move]").forEach((b) => b.addEventListener("click", () => {
+    const m = MOVES[b.dataset.move]; openReg("");
+    form.elements.move.value = b.dataset.move;
+    document.getElementById("reg-area").textContent = m.area;
+    document.getElementById("reg-title").textContent = m.title;
+    const bs = form.querySelector('input[name=role][value="Buying & selling"]');
+    if (bs && !form.querySelector("input[name=role]:checked")) { bs.checked = true; bs.dispatchEvent(new Event("change", { bubbles: true })); }
+  }));
   document.querySelectorAll("[data-guide]").forEach((b) => b.addEventListener("click", () => openReg(b.dataset.guide)));
   // Where the visitor came from (for the Follow Up Boss tag): ?src=facebook wins, else the in-app browser / referrer.
   form.elements.via.value = (() => {
@@ -757,6 +786,7 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
     question_other: clip(data.question_other, 500),
     via: VIA[String(data.via || "").toLowerCase()] || "",
     returning: data.returning === "1",
+    move: MOVES[String(data.move || "")] ? String(data.move) : "",
     guide: null,
   };
   if (!lead.name) return { error: "name required" };
@@ -861,6 +891,7 @@ export function leadSummary(lead) {
     ...(lead.budget ? [`Budget: ${lead.budget}`] : []),
     ...(lead.lender ? [`Financing: ${lead.lender}`] : []),
     `Question: ${lead.question}${lead.question === "Something else" && lead.question_other ? ` (${lead.question_other})` : ""}`,
+    ...(lead.move ? [`Interested in: ${MOVES[lead.move].area}`] : []),
     `Guide: ${lead.guide ? lead.guide.title : "(none, general question)"}`,
     ...(lead.via ? [`Came from: ${lead.via}`] : []),
     ...(lead.returning ? ["Returning visitor: yes (has signed up on this page before)"] : []),
@@ -881,6 +912,7 @@ export function buildFubLeadEvent(lead) {
     tags.push(lead.role === "Selling" ? "Seller" : lead.role === "Buying & selling" ? "Buyer/Seller" : lead.role === "Just curious" ? "Just Curious" : "Buyer");
   if (lead.via) tags.push(`Via ${lead.via}`);
   if (lead.returning) tags.push("Returning Visitor");
+  if (lead.move) tags.push(MOVES[lead.move].tag);
   return {
     source: LEAD_SOURCE,
     system: "Listing DM Bot",
