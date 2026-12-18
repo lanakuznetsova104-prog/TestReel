@@ -75,6 +75,7 @@ export function defaultSite(cfg) {
     brand: cfg.brandName || "",
     tagline: cfg.tagline || "South Denver Real Estate",
     motto: cfg.motto || "",
+    trust: cfg.trust ?? "In real estate since 2008",
     aboutTitle: cfg.aboutTitle || "Your South Denver home, curated",
     aboutText:
       cfg.aboutText ||
@@ -176,6 +177,7 @@ export function sanitizeSite(input, defaults) {
     brand: clip(i.brand ?? d.brand, 80),
     tagline: clip(i.tagline ?? d.tagline, 140),
     motto: clip(i.motto ?? d.motto, 160),
+    trust: clip(i.trust ?? d.trust, 160),
     aboutTitle: clip(i.aboutTitle ?? d.aboutTitle, 120),
     aboutText: clip(i.aboutText ?? d.aboutText, 900),
     aboutUrl: safeHttps(i.aboutUrl ?? d.aboutUrl),
@@ -485,6 +487,7 @@ function renderAdmin(cfg) {
     </div>
     <label for="tagline">Tagline (small line under your signature)</label><input type="text" id="tagline" data-f="tagline" maxlength="140">
     <label for="motto">Your catchy line (shown under the tagline)</label><input type="text" id="motto" data-f="motto" maxlength="160">
+    <label for="trust">Trust line (small gold line under your catchy line; separate items with " · ")</label><input type="text" id="trust" data-f="trust" maxlength="160" placeholder="In real estate since 2008">
     <label for="aboutTitle">About headline</label><input type="text" id="aboutTitle" data-f="aboutTitle" maxlength="120">
     <label for="aboutText">About text</label><textarea id="aboutText" data-f="aboutText" maxlength="900"></textarea>
     <label for="aboutUrl">"More about me" link</label><input type="url" id="aboutUrl" data-f="aboutUrl" placeholder="https://">
