@@ -489,9 +489,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       </div>
       <div class="field"><label class="lbl" for="f-time">When would you like to make a move?</label>
         <select id="f-time" name="timeframe" required><option value="" disabled selected>Choose a timeframe</option>${opts(TIMEFRAMES)}</select></div>
-      <div class="field"><label class="lbl" for="f-q">The one question you'd most like answered</label>
+      <div class="field" id="q-wrap"><label class="lbl" for="f-q">The one question you'd most like answered</label>
         <select id="f-q" name="question" required><option value="" disabled selected>Choose a question</option>${opts(QUESTIONS)}</select></div>
-      <div class="field" id="other-wrap" hidden><label class="lbl" for="f-other">Your question</label><textarea id="f-other" name="question_other" maxlength="500" rows="3"></textarea></div>
+      <div class="field" id="other-wrap" hidden><label class="lbl" for="f-other">Your question</label><textarea id="f-other" name="question_other" maxlength="500" rows="3" placeholder="Ask me anything: rates, budget, a neighborhood, a home you saw..."></textarea></div>
       <div class="field" id="note-wrap" hidden><label class="lbl" for="f-note">Anything else you want ${esc((site.name || "").split(" ")[0] || "Lana")} to know? <span class="opt">Optional</span></label><textarea id="f-note" name="note" maxlength="500" rows="3" placeholder="e.g. need a bigger yard, want single-level living, timing with school"></textarea></div>
       <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button type="submit" class="solid">Register</button>
@@ -604,7 +604,16 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   });
   const dlg = document.getElementById("reg"), form = document.getElementById("lead");
   const q = form.elements.question, otherWrap = document.getElementById("other-wrap");
-  q.addEventListener("change", () => { otherWrap.hidden = q.value !== "Something else"; });
+  q.addEventListener("change", () => { otherWrap.hidden = q.value !== "Something else"; form.elements.question_other.required = !otherWrap.hidden; });
+  // "Ask a question": a box to type the question instead of the pick-a-question list.
+  const setAsk = (on) => {
+    document.getElementById("q-wrap").hidden = on;
+    if (on) q.value = "Something else"; else if (q.value === "Something else" && !form.elements.question_other.value) q.selectedIndex = 0;
+    otherWrap.hidden = q.value !== "Something else";
+    form.elements.question_other.required = !otherWrap.hidden;
+    form.querySelector("button[type=submit]").textContent = on ? "Get my question answered" : "Register";
+    if (on) document.getElementById("reg-sub").textContent = "Type your question below and I'll answer you personally, usually the same day.";
+  };
   const buyWrap = document.getElementById("buy-wrap");
   const syncRole = () => {
     const r = (form.querySelector("input[name=role]:checked") || {}).value || "";
@@ -637,6 +646,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     form.querySelector("button[type=submit]").textContent = "Register";
     document.getElementById("note-wrap").hidden = true; form.elements.note.value = "";
     document.getElementById("reg-sub").textContent = "Tell me a little about you and the guide is yours.";
+    setAsk(!g);
     dlg.showModal();
   };
   const MOVES = ${JSON.stringify(MOVES).replace(/</g, "\\u003c")};
@@ -645,6 +655,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     form.elements.move.value = b.dataset.move;
     document.getElementById("reg-area").textContent = m.area;
     document.getElementById("reg-title").textContent = m.title;
+    setAsk(false);
     document.getElementById("reg-sub").textContent = "Tell me a little about your plans and we'll map out both moves together.";
     form.querySelector("button[type=submit]").textContent = "Let's plan together";
     document.getElementById("note-wrap").hidden = false;
@@ -736,7 +747,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const err = document.getElementById("err"); err.textContent = "";
-    if (!form.checkValidity()) { err.textContent = "Please fill in every field so I can send your guide."; form.reportValidity(); return; }
+    if (!form.checkValidity()) { err.textContent = "Please fill in every field so I can get back to you."; form.reportValidity(); return; }
     const btn = form.querySelector("button[type=submit]"); btn.disabled = true; btn.textContent = "Sending…";
     try {
       const r = await fetch("/lead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.fromEntries(new FormData(form))) });
@@ -762,7 +773,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       }
     } catch (x) {
       err.textContent = "Something went wrong. Please check your details and try again.";
-      btn.disabled = false; btn.textContent = form.elements.move.value ? "Let's plan together" : "Register";
+      btn.disabled = false; btn.textContent = form.elements.move.value ? "Let's plan together" : !form.elements.guide.value && document.getElementById("q-wrap").hidden ? "Get my question answered" : "Register";
     }
   });
 </script>
@@ -808,6 +819,7 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
   if (lead.lender && !LENDER.includes(lead.lender)) return { error: "choose financing" };
   if (BUYING(lead.role) && (!lead.budget || !lead.lender)) return { error: "choose budget and financing" };
   if (!QUESTIONS.includes(lead.question)) return { error: "choose a question" };
+  if (lead.question === "Something else" && !lead.question_other) return { error: "type your question" };
   if (data.guide !== undefined && data.guide !== "") {
     const g = guides[Number(data.guide)];
     if (g) lead.guide = g;

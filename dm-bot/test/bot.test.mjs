@@ -635,3 +635,16 @@ test("upsizing / downsizing cards -> FUB Upsizer / Downsizer tag", async () => {
   assert.ok(buildFubLeadEvent(down).person.tags.includes("Downsizer"));
   assert.equal(parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "sideways" }).lead.move, "");
 });
+
+test("Ask a question: typed question required and sent to FUB as the message", async () => {
+  const { parseLead, buildFubLeadEvent, renderLinkPage, DEFAULT_GUIDES } = await import("../src/linkpage.js");
+  const { defaultSite } = await import("../src/site.js");
+  const base = { name: "Ann Buyer", email: "ann@example.com", phone: "303-555-0199", role: "Selling", timeframe: "3–6 months", question: "Something else" };
+  assert.match(parseLead(base).error, /type your question/);
+  const { lead } = parseLead({ ...base, question_other: "What could my home sell for?" });
+  assert.equal(buildFubLeadEvent(lead).message, "What could my home sell for?");
+  const html = renderLinkPage({ name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES }, [], defaultSite({ guides: DEFAULT_GUIDES }));
+  assert.match(html, /Get my question answered/);
+  assert.match(html, /id="q-wrap"/);
+});
+
