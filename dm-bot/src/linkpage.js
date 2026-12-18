@@ -310,6 +310,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .pmedia span { position:relative; z-index:2; color:#fff; font:600 1.3rem/1.15 var(--serif); padding:14px; text-align:center; width:100%; }
   .pbody { padding:14px 12px 16px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:10px; flex:1; }
   .pbody p { margin:0; color:var(--muted); font-size:.84rem; line-height:1.45; }
+  .pbody p { flex:1; } /* push the agent request and Free guide to the bottom so both cards line up */
+  .pbody .ref-link { min-height:2.7em; display:flex; align-items:center; justify-content:center; }
   .pbody .solid.slim { width:100%; padding:11px 8px; }
   .welcome { background:#f3efe6; border-left:3px solid var(--accent); padding:10px 12px; border-radius:8px; font-size:.92rem; color:var(--ink); margin:0 0 6px; }
   .ref-link { background:none; border:0; padding:0; color:var(--ink); font:600 .8rem/1.35 var(--sans); text-decoration:underline; text-decoration-color:var(--accent); text-underline-offset:3px; cursor:pointer; }
