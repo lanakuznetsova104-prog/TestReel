@@ -210,7 +210,13 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .motto { margin:10px auto 0; color:#fff; font:italic 400 clamp(1rem, 4.6vw, 1.25rem)/1.45 var(--serif); text-align:center; }
   .motto .ml { display:block; white-space:nowrap; }
   .trustline { margin:14px auto 0; color:var(--accent); font:600 .72rem/1.6 var(--sans); letter-spacing:.18em; text-transform:uppercase; display:flex; justify-content:center; flex-wrap:wrap; gap:0 10px; }
-  .trustline span { white-space:nowrap; }
+  .trustline span { text-align:center; }
+  .stats { list-style:none; margin:20px auto 0; padding:0; display:flex; justify-content:center; max-width:420px; }
+  .stats li { flex:1 1 auto; padding:0 10px; display:flex; flex-direction:column; align-items:center; gap:4px; }
+  .stats li + li { border-left:1px solid rgba(184,151,90,.45); }
+  .stats b { color:var(--accent); font:500 clamp(1.45rem, 6.4vw, 1.8rem)/1 var(--serif); }
+  .stats span { color:rgba(255,255,255,.88); font:italic 400 clamp(.9rem, 3.7vw, 1.08rem)/1.25 var(--serif); }
+  @media (min-width:370px) { .stats span { white-space:nowrap; } }
   .trustline i { font-style:normal; opacity:.7; }
   .socials { display:flex; justify-content:center; flex-wrap:wrap; gap:10px; margin-top:20px; }
   .soc { width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.35); display:inline-flex; align-items:center; justify-content:center; color:#fff; transition:background .2s, border-color .2s; }
@@ -384,7 +390,10 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <p class="tagline">${String(site.tagline || "").split(" · ").map((t, i) => `<span class="tl">${i === 0 ? `&middot; ${esc(t)} &middot;` : esc(t)}</span>`).join("")}</p>
     ${site.motto ? (() => { const ph = String(site.motto).split(/(?<=\.)\s+/).filter(Boolean); const last = ph.length > 1 ? ph.pop() : "";
       return `<p class="motto"><span class="ml">${ph.map((t) => `<span class="ph">${esc(t)}</span>`).join(" ")}</span>${last ? `<span class="ml">${esc(last)}</span>` : ""}</p>`; })() : ""}
-    ${site.trust ? `<p class="trustline">${String(site.trust).split(/\s+·\s+/).filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join(`<i aria-hidden="true">·</i>`)}</p>` : ""}
+    ${site.trust ? (() => { const items = String(site.trust).split(/\s+·\s+/).filter(Boolean);
+      return items.some((t) => t.includes("|"))
+        ? `<ul class="stats">${items.map((t) => { const [v, ...l] = t.split("|"); return `<li><b>${esc(v.trim())}</b><span>${esc(l.join("|").trim())}</span></li>`; }).join("")}</ul>`
+        : `<p class="trustline">${items.map((t) => `<span>${esc(t)}</span>`).join(`<i aria-hidden="true">·</i>`)}</p>`; })() : ""}
     ${socialIcons ? `<nav class="socials" aria-label="Social media">${socialIcons}</nav>` : ""}
   </header>
 
