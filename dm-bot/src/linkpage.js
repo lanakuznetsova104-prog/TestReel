@@ -138,7 +138,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
         <div class="pmedia plain${img ? " photo" : ""}">${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : ""}<span>${esc(g.area)}</span></div>
         <div class="pbody">
           ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
-          ${/out of colorado/i.test(g.area) ? `<button type="button" class="ref-link" data-referral>Request a trusted agent in your new state &rarr;</button>` : ""}
+          ${/out of colorado/i.test(g.area) ? `<button type="button" class="ref-link" data-referral="out">Request a trusted agent in your new state &rarr;</button>` : /to colorado/i.test(g.area) ? `<button type="button" class="ref-link" data-referral="in">Request a trusted agent in your current state &rarr;</button>` : ""}
           <button type="button" class="solid slim" data-guide="${g.id}">Free guide</button>
           ${safeUrl(g.learnUrl) ? `<a class="text-link" href="${esc(safeUrl(g.learnUrl))}" target="_blank" rel="noopener">Learn more &rarr;</a>` : ""}
         </div>
@@ -490,28 +490,29 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   <div class="dlg">
     <button type="button" class="close" aria-label="Close" data-close-ref>&times;</button>
     <form id="ref-form" novalidate>
-      <p class="eyebrow">Moving out of Colorado</p>
-      <h2 id="ref-title">Request a trusted agent in your new state</h2>
-      <p class="section-sub">Tell me where you&#39;re headed and I&#39;ll personally connect you with a vetted agent there, through the Sotheby&#39;s International Realty global network and my own referral partners.</p>
+      <input type="hidden" name="direction" value="out">
+      <p class="eyebrow" data-t-out="Moving out of Colorado" data-t-in="Moving to Colorado">Moving out of Colorado</p>
+      <h2 id="ref-title" data-t-out="Request a trusted agent in your new state" data-t-in="Request a trusted agent in your current state">Request a trusted agent in your new state</h2>
+      <p class="section-sub" data-t-out="Tell me where you&#39;re headed and I&#39;ll personally connect you with a vetted agent there, through the Sotheby&#39;s International Realty global network and my own referral partners." data-t-in="Tell me where you live now and I&#39;ll personally connect you with a vetted agent there to handle your move on that end, through the Sotheby&#39;s International Realty global network and my own referral partners, while I find your home in Colorado.">Tell me where you&#39;re headed and I&#39;ll personally connect you with a vetted agent there, through the Sotheby&#39;s International Realty global network and my own referral partners.</p>
       <div class="row">
         <div class="field"><label class="lbl" for="r-name">Name</label><input type="text" id="r-name" name="name" required maxlength="80" autocomplete="name"></div>
         <div class="field"><label class="lbl" for="r-phone">Phone</label><input type="tel" id="r-phone" name="phone" required maxlength="30" autocomplete="tel"></div>
       </div>
       <div class="field"><label class="lbl" for="r-email">Email</label><input type="email" id="r-email" name="email" required maxlength="120" autocomplete="email"></div>
-      <div class="field"><label class="lbl" for="r-to">Where are you moving?</label><input type="text" id="r-to" name="moving_to" required maxlength="100" placeholder="City and state, e.g. Austin, TX"></div>
+      <div class="field"><label class="lbl" for="r-to" data-t-out="Where are you moving?" data-t-in="Where are you moving from?">Where are you moving?</label><input type="text" id="r-to" name="moving_to" required maxlength="100" placeholder="City and state, e.g. Austin, TX" data-ph-out="City and state, e.g. Austin, TX" data-ph-in="City and state, e.g. Chicago, IL"></div>
       <div class="row">
         <div class="field"><label class="lbl" for="r-time">When?</label>
           <select id="r-time" name="timeframe" required><option value="" disabled selected>Choose a timeframe</option>${opts(TIMEFRAMES)}</select></div>
-        <div class="field"><label class="lbl" for="r-price">Price point there</label>
+        <div class="field"><label class="lbl" for="r-price" data-t-out="Price point there" data-t-in="Price point in Colorado">Price point there</label>
           <input type="text" id="r-price" name="price" required maxlength="40" placeholder="e.g. $750,000" autocomplete="off"></div>
       </div>
       <fieldset class="field chips"><legend class="lbl">What matters most in your agent? <span class="opt">Pick any</span></legend>
         <div class="chip-row">${AGENT_PRIORITIES.map((x) => `<label class="chip"><input type="checkbox" name="priority" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}<label class="chip trust"><input type="checkbox" name="priority" value="${TRUST_PICK}" data-trust><span>Not sure, I trust you, ${esc((site.name || "").split(" ")[0] || "Lana")}</span></label></div></fieldset>
-      <div class="field"><label class="lbl" for="r-plan">Buying or renting there?</label>
+      <div class="field"><label class="lbl" for="r-plan" data-t-out="Buying or renting there?" data-t-in="Buying or renting in Colorado?">Buying or renting there?</label>
         <select id="r-plan" name="plan" required><option value="" disabled selected>Choose one</option>${opts(REF_PLANS)}</select></div>
-      <div class="field"><label class="lbl" for="r-sell">Are you selling your Colorado home?</label>
+      <div class="field"><label class="lbl" for="r-sell" data-t-out="Are you selling your Colorado home?" data-t-in="Are you selling your current home?">Are you selling your Colorado home?</label>
         <select id="r-sell" name="selling" required><option value="" disabled selected>Choose one</option>${opts(SELL_OPTS)}</select></div>
-      <div class="field" id="r-addr-wrap" hidden><label class="lbl" for="r-addr">Colorado home address</label><input type="text" id="r-addr" name="address" maxlength="160" autocomplete="street-address" placeholder="Street, city, ZIP"></div>
+      <div class="field" id="r-addr-wrap" hidden><label class="lbl" for="r-addr" data-t-out="Colorado home address" data-t-in="Current home address">Colorado home address</label><input type="text" id="r-addr" name="address" maxlength="160" autocomplete="street-address" placeholder="Street, city, ZIP"></div>
       <div class="field"><label class="lbl" for="r-note">Anything else you want ${esc((site.name || "").split(" ")[0] || "Lana")} to know? <span class="opt">Optional</span></label><textarea id="r-note" name="note" maxlength="500" rows="3"></textarea></div>
       <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button type="submit" class="solid">Request my agent</button>
@@ -639,7 +640,12 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     } catch { b.disabled = false; b.textContent = "Try again"; }
   });
   const refDlg = document.getElementById("ref"), rf = document.getElementById("ref-form");
-  document.querySelectorAll("[data-referral]").forEach((b) => b.addEventListener("click", () => { fillMe(rf); refDlg.showModal(); }));
+  const setDir = (d) => {
+    rf.elements.direction.value = d;
+    rf.querySelectorAll("[data-t-" + d + "]").forEach((el) => { el.textContent = el.getAttribute("data-t-" + d); });
+    rf.querySelectorAll("[data-ph-" + d + "]").forEach((el) => { el.placeholder = el.getAttribute("data-ph-" + d); });
+  };
+  document.querySelectorAll("[data-referral]").forEach((b) => b.addEventListener("click", () => { setDir(b.dataset.referral === "in" ? "in" : "out"); fillMe(rf); refDlg.showModal(); }));
   document.querySelector("[data-close-ref]").addEventListener("click", () => refDlg.close());
   const syncSell = () => { const v = rf.elements.selling.value, a = rf.elements.address;
     document.getElementById("r-addr-wrap").hidden = !v || v === "No"; a.required = v === "Yes"; };
@@ -657,8 +663,10 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     try {
       const r = await fetch("/referral", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(new FormData(rf)), priorities: new FormData(rf).getAll("priority"), via: form.elements.via.value }) });
       if (!r.ok) throw new Error();
-      const to = rf.elements.moving_to.value.trim();
-      document.getElementById("ref-done-msg").textContent = "I'll personally connect you with a trusted agent in " + to + " and help with anything you need here." + (rf.elements.selling.value === "Yes" ? " I'll also be in touch about selling your Colorado home." : rf.elements.selling.value === "Thinking about it" ? " I'll also send you what your Colorado home could sell for." : "");
+      const to = rf.elements.moving_to.value.trim(), inbound = rf.elements.direction.value === "in", sv = rf.elements.selling.value;
+      document.getElementById("ref-done-msg").textContent = inbound
+        ? "I'll personally connect you with a trusted agent in " + to + ", and I'll start on your Colorado home search." + (sv === "Yes" || sv === "Thinking about it" ? " Your agent there will help with selling your current home." : "")
+        : "I'll personally connect you with a trusted agent in " + to + " and help with anything you need here." + (sv === "Yes" ? " I'll also be in touch about selling your Colorado home." : sv === "Thinking about it" ? " I'll also send you what your Colorado home could sell for." : "");
       saveMe(rf);
       rf.hidden = true; document.getElementById("ref-done").hidden = false;
     } catch { b.disabled = false; b.textContent = "Request my agent"; err.textContent = "Something went wrong. Please try again."; }
@@ -773,38 +781,48 @@ export function parseReferral(data) {
   const r = { name: c(data.name, 80), email: c(data.email, 120), phone: c(data.phone, 30), moving_to: c(data.moving_to, 100),
     timeframe: c(data.timeframe, 40), price: c(data.price, 40), plan: c(data.plan, 40), selling: SELL_OPTS.find((o) => o.toLowerCase() === String(data.selling || "").trim().toLowerCase()) || "", address: c(data.address, 160),
     priorities: [...new Set((Array.isArray(data.priorities) ? data.priorities : [data.priority]).filter((x) => AGENT_PRIORITIES.includes(x) || x === TRUST_PICK))],
-    note: c(data.note, 500),
+    note: c(data.note, 500), direction: String(data.direction || "").toLowerCase() === "in" ? "in" : "out",
     via: VIA[String(data.via || "").toLowerCase()] || "" };
   if (!r.name) return { error: "name required" };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(r.email)) return { error: "valid email required" };
   if (r.phone.replace(/\D/g, "").length < 7) return { error: "valid phone required" };
-  if (!r.moving_to) return { error: "where are you moving?" };
+  if (!r.moving_to) return { error: r.direction === "in" ? "where are you moving from?" : "where are you moving?" };
   if (!TIMEFRAMES.includes(r.timeframe) || !REF_PLANS.includes(r.plan)) return { error: "choose timeframe and plan" };
   if (!r.price) return { error: "price point required" };
-  if (!r.selling) return { error: "are you selling your Colorado home?" };
-  if (r.selling === "Yes" && !r.address) return { error: "Colorado home address required" };
+  const home = r.direction === "in" ? "current" : "Colorado";
+  if (!r.selling) return { error: `are you selling your ${home} home?` };
+  if (r.selling === "Yes" && !r.address) return { error: `${home === "current" ? "Current" : "Colorado"} home address required` };
   if (r.selling === "No") r.address = "";
   return { ref: r };
 }
 
 export function referralSummary(r) {
-  return [`Name: ${r.name}`, `Email: ${r.email}`, `Phone: ${r.phone}`, `Moving to: ${r.moving_to}`, `When: ${r.timeframe}`,
-    `Price point: ${r.price}`, `Buying or renting: ${r.plan}`, `Wants in an agent: ${r.priorities.length ? r.priorities.join(", ") : "No preference given"}`, ...(r.note ? [`Note: ${r.note}`] : []), `Selling Colorado home: ${r.selling}`, ...(r.address ? [`Colorado home address: ${r.address}`] : []), ...(r.via ? [`Came from: ${r.via}`] : [])].join("\n");
+  const inb = r.direction === "in";
+  return [inb ? "MOVING TO COLORADO: wants an agent where they live now" : "MOVING OUT OF COLORADO: wants an agent in their new state",
+    `Name: ${r.name}`, `Email: ${r.email}`, `Phone: ${r.phone}`, inb ? `Moving from: ${r.moving_to}` : `Moving to: ${r.moving_to}`, `When: ${r.timeframe}`,
+    inb ? `Price point in Colorado: ${r.price}` : `Price point: ${r.price}`, inb ? `Buying or renting in Colorado: ${r.plan}` : `Buying or renting: ${r.plan}`, `Wants in an agent: ${r.priorities.length ? r.priorities.join(", ") : "No preference given"}`, ...(r.note ? [`Note: ${r.note}`] : []),
+    `${inb ? "Selling current home" : "Selling Colorado home"}: ${r.selling}`, ...(r.address ? [`${inb ? "Current" : "Colorado"} home address: ${r.address}`] : []), ...(r.via ? [`Came from: ${r.via}`] : [])].join("\n");
 }
 
 export function buildFubReferralEvent(r) {
   const [firstName, ...rest] = r.name.split(/\s+/);
-  const tags = ["Link in Bio", "Relocation", "Moving Out of Colorado", "Referral", "Referral Out", `Timeframe: ${r.timeframe}`];
-  if (r.selling === "Yes") tags.push("Seller");
-  if (r.selling === "Thinking about it") tags.push("Possible Seller");
+  const inb = r.direction === "in";
+  const tags = inb
+    ? ["Link in Bio", "Relocation", "Moving to Colorado", "Buyer", "Referral", "Referral Out", `Timeframe: ${r.timeframe}`]
+    : ["Link in Bio", "Relocation", "Moving Out of Colorado", "Referral", "Referral Out", `Timeframe: ${r.timeframe}`];
+  if (!inb && r.selling === "Yes") tags.push("Seller");
+  if (!inb && r.selling === "Thinking about it") tags.push("Possible Seller");
+  if (inb && r.selling !== "No") tags.push("Selling Out of State");
   if (r.via) tags.push(`Via ${r.via}`);
   return {
     source: LEAD_SOURCE,
     system: "Listing DM Bot",
-    type: r.selling === "Yes" ? "Seller Inquiry" : "General Inquiry",
-    message: `Agent referral request: ${r.moving_to} · ${r.timeframe} · ${r.price} · ${r.plan}${r.priorities.length ? ` · wants: ${r.priorities.join(", ")}` : ""}${r.selling === "Yes" ? ` · also selling in Colorado: ${r.address}` : r.selling === "Thinking about it" ? ` · may sell in Colorado${r.address ? `: ${r.address}` : ""}` : ""}`,
+    type: inb ? "General Inquiry" : r.selling === "Yes" ? "Seller Inquiry" : "General Inquiry",
+    message: inb
+      ? `Moving to Colorado from ${r.moving_to}: wants an agent there · ${r.timeframe} · Colorado price ${r.price} · ${r.plan} in Colorado${r.priorities.length ? ` · wants: ${r.priorities.join(", ")}` : ""}${r.selling === "Yes" ? ` · selling current home: ${r.address}` : r.selling === "Thinking about it" ? ` · may sell current home${r.address ? `: ${r.address}` : ""}` : ""}`
+      : `Agent referral request: ${r.moving_to} · ${r.timeframe} · ${r.price} · ${r.plan}${r.priorities.length ? ` · wants: ${r.priorities.join(", ")}` : ""}${r.selling === "Yes" ? ` · also selling in Colorado: ${r.address}` : r.selling === "Thinking about it" ? ` · may sell in Colorado${r.address ? `: ${r.address}` : ""}` : ""}`,
     description: referralSummary(r),
-    ...(r.address ? { property: { street: r.address, state: "CO" } } : {}),
+    ...(r.address ? { property: inb ? { street: r.address } : { street: r.address, state: "CO" } } : {}),
     person: { firstName, lastName: rest.join(" "), emails: [{ value: r.email }], phones: [{ value: r.phone }], tags },
   };
 }

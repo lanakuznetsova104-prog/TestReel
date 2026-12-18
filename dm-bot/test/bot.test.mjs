@@ -546,7 +546,8 @@ test("out-of-state agent request -> FUB Referral Out with destination, timing, p
   const { defaultSite } = await import("../src/site.js");
   const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: DEFAULT_GUIDES };
   const html = renderLinkPage(cfg, [], defaultSite(cfg));
-  assert.equal((html.match(/data-referral>/g) || []).length, 1);
+  assert.equal((html.match(/data-referral="out">Request a trusted agent in your new state/g) || []).length, 1);
+  assert.equal((html.match(/data-referral="in">Request a trusted agent in your current state/g) || []).length, 1);
   assert.match(html, /Request a trusted agent in your new state/);
   assert.match(html, /Are you selling your Colorado home\?/);
   assert.match(html, /What matters most in your agent\?/);
@@ -595,4 +596,18 @@ test("returning visitor: tagged in Follow Up Boss, page has welcome-back prefill
   const html = renderLinkPage(cfg, [], defaultSite(cfg));
   assert.match(html, /id="welcome" hidden>Welcome back/);
   assert.match(html, /name="returning"/);
+});
+
+test("moving TO Colorado: agent request in their current state -> FUB Moving to Colorado", async () => {
+  const { parseReferral, buildFubReferralEvent, referralSummary } = await import("../src/linkpage.js");
+  const base = { name: "Kim Mover", email: "kim@example.com", phone: "312-555-0101", moving_to: "Chicago, IL", timeframe: "In 3–6 months", price: "$900,000", plan: "Buying", selling: "Yes", address: "12 Elm St, Chicago, IL", priorities: ["Strong negotiator"], direction: "in" };
+  const { ref } = parseReferral({ ...base, timeframe: (await import("../src/linkpage.js")).TIMEFRAMES[1] });
+  assert.equal(ref.direction, "in");
+  const ev = buildFubReferralEvent(ref);
+  assert.ok(ev.person.tags.includes("Moving to Colorado") && ev.person.tags.includes("Referral Out") && ev.person.tags.includes("Selling Out of State"));
+  assert.ok(!ev.person.tags.includes("Moving Out of Colorado"));
+  assert.match(ev.message, /Moving to Colorado from Chicago, IL/);
+  assert.equal(ev.property.state, undefined);
+  assert.match(referralSummary(ref), /Moving from: Chicago, IL[\s\S]*Current home address: 12 Elm St/);
+  assert.match(parseReferral({ ...base, timeframe: (await import("../src/linkpage.js")).TIMEFRAMES[1], selling: "Yes", address: "" }).error, /Current home address/);
 });
