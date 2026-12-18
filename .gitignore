@@ -2,3 +2,4 @@ node_modules/
 renders/
 *.onnx
 lib/transformers.mjs
+*.mp4

@@ -1,0 +1,21 @@
+{
+  "name": "The Lana Collection — Lana Kuznetsova",
+  "source": "Sampled from 'Then vs Now' and 'Moving to Colorado' edited reels (Drive: REELS/Edited-Posted REELS)",
+  "colors": {
+    "navy": "#08305F",
+    "navy_deep": "#001635",
+    "gold": "#C8AC6A",
+    "off_white": "#E6E9F0"
+  },
+  "fonts": {
+    "headline": "Playfair Display (serif; italic gold for emphasis words)",
+    "label": "Inter / Montserrat, all-caps, wide letter-spacing, small"
+  },
+  "style": [
+    "Navy rounded lower-third cards with small gold caps label (e.g. '#1 · THE DRY AIR') + serif headline",
+    "Polaroid-style photo pop-ups with tilted frame and italic caption",
+    "Big gold italic keyword moments",
+    "End card: navy radial gradient, white script logo, serif CTA with gold emphasis word"
+  ],
+  "rules": ["Words never hidden behind the speaker"]
+}
