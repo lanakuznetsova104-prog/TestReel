@@ -648,3 +648,25 @@ test("Ask a question: typed question required and sent to FUB as the message", a
   assert.match(html, /id="q-wrap"/);
 });
 
+test("home valuation questionnaire -> FUB Seller - Home Valuation", async () => {
+  const L = await import("../src/linkpage.js");
+  const { defaultSite } = await import("../src/site.js");
+  const cfg = { name: "Lana", websiteUrl: "https://example.com", guides: L.DEFAULT_GUIDES };
+  const site = defaultSite(cfg);
+  site.links = [{ label: "What Is My Home Worth?", sub: "", url: "https://example.com/home-valuation", highlight: false }];
+  const html = L.renderLinkPage(cfg, [], site);
+  assert.match(html, /data-valuation><span class="link-label">What Is My Home Worth\?<\/span><span class="link-sub">Get a personalized home valuation/);
+  assert.match(html, /Get my personalized home valuation/);
+  const good = { name: "Sam Seller", email: "sam@example.com", phone: "303-555-0111", address: "1 Main St, Castle Rock, CO 80104", beds: "4", baths: "2.5", sqft: "2,400", condition: "Needs some updates", upgrades: ["Roof", "Kitchen", "Hacked"], timing: "3–6 months", buying: "Yes", note: "Backs to open space" };
+  const { val } = L.parseValuation(good);
+  assert.deepEqual(val.upgrades, ["Roof", "Kitchen"]);
+  const ev = L.buildFubValuationEvent(val);
+  assert.ok(ev.person.tags.includes("Seller - Home Valuation") && ev.person.tags.includes("Buyer/Seller"));
+  assert.equal(ev.type, "Seller Inquiry");
+  assert.equal(ev.property.street, "1 Main St, Castle Rock, CO 80104");
+  assert.match(ev.message, /4 bd \/ 2.5 ba · 2,400 sq ft · Needs some updates · selling 3–6 months · also buying/);
+  assert.match(L.valuationSummary(val), /Recent upgrades: Roof, Kitchen/);
+  assert.match(L.parseValuation({ ...good, address: "" }).error, /address/);
+  assert.match(L.parseValuation({ ...good, beds: "9" }).error, /bedrooms/);
+});
+

@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { handleMessage, parseCsv } from "./core.js";
 import { verifySignature, parseWebhook, graphClient } from "./meta.js";
-import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, parseReferral, buildFubReferralEvent, referralSummary, DEFAULT_GUIDES } from "./linkpage.js";
+import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, parseReferral, buildFubReferralEvent, referralSummary, parseValuation, buildFubValuationEvent, valuationSummary, DEFAULT_GUIDES } from "./linkpage.js";
 import { sendToFub, sendAlert } from "./core.js";
 import { handleSiteRoutes, loadSite } from "./site.js";
 
@@ -274,6 +274,20 @@ export default {
         })()
       );
       return Response.json({ ok: true, download_url: lead.guide && /^(https:\/\/|\/media\/[a-f0-9-]{36}$)/.test(lead.guide.url || "") ? lead.guide.url : "" });
+    }
+
+    if (request.method === "POST" && url.pathname === "/valuation") {
+      const cfg = config(env);
+      const { val, error } = parseValuation(await request.json().catch(() => null));
+      if (!val) return Response.json({ error }, { status: 400 });
+      ctx.waitUntil(
+        (async () => {
+          await fubSend(env, cfg, buildFubValuationEvent(val), "valuation");
+          if (cfg.resendApiKey && cfg.alertEmail)
+            await sendAlert(fetch, cfg, { subject: `Home valuation request: ${val.name} · ${val.address}`, text: valuationSummary(val) }).catch((e) => console.log("alert_failed", e.message));
+        })()
+      );
+      return Response.json({ ok: true });
     }
 
     if (request.method === "POST" && url.pathname === "/referral") {

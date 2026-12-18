@@ -230,6 +230,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .link { display:block; text-align:center; padding:17px 18px; margin:12px 0; background:var(--paper); border:1px solid var(--line);
           border-radius:12px; color:var(--ink); box-shadow:0 1px 2px rgba(0,20,50,.04); text-decoration:none; transition:border-color .2s, transform .2s; }
   .link:hover { border-color:var(--accent); transform:translateY(-1px); }
+  button.link { width:100%; font:inherit; cursor:pointer; }
   .link.primary { background:var(--ink); border-color:var(--ink); color:#fff; }
   .link-label { display:block; font:500 1rem var(--sans); letter-spacing:.02em; }
   .link-sub { display:block; font-size:.82rem; color:var(--muted); margin-top:2px; }
@@ -384,7 +385,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   </header>
 
   <nav aria-label="Links">
-    ${site.links.map((l) => link(l.url, l.label, l.sub, l.highlight)).join("")}
+    ${site.links.map((l) => isValuationLink(l)
+      ? `<button type="button" class="link${l.highlight ? " primary" : ""}" data-valuation><span class="link-label">${esc(l.label)}</span><span class="link-sub">${esc(l.sub || "Get a personalized home valuation")}</span></button>`
+      : link(l.url, l.label, l.sub, l.highlight)).join("")}
   </nav>
 
   ${S.videos && videoCards ? `<section aria-labelledby="vid"><h2 id="vid">${esc(site.videosTitle || "Watch")}</h2><div class="videos">${videoCards}</div></section>` : ""}
@@ -548,6 +551,45 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   </div>
 </dialog>
 
+<dialog id="val" aria-labelledby="val-title">
+  <div class="dlg">
+    <button type="button" class="close" aria-label="Close" data-close-val>&times;</button>
+    <form id="val-form" novalidate>
+      <p class="eyebrow">What is my home worth?</p>
+      <h2 id="val-title">Get your personalized home valuation</h2>
+      <p class="section-sub">Not a computer estimate. I&#39;ll study recent sales around you and prepare a personalized valuation of your home myself.</p>
+      <div class="field"><label class="lbl" for="v-address">Home address</label><input type="text" id="v-address" name="address" required maxlength="160" autocomplete="street-address" placeholder="Street, city, ZIP"></div>
+      <div class="row">
+        <div class="field"><label class="lbl" for="v-beds">Bedrooms</label><select id="v-beds" name="beds" required><option value="" disabled selected>Beds</option>${opts(VAL_BEDS)}</select></div>
+        <div class="field"><label class="lbl" for="v-baths">Bathrooms</label><select id="v-baths" name="baths" required><option value="" disabled selected>Baths</option>${opts(VAL_BATHS)}</select></div>
+      </div>
+      <div class="field"><label class="lbl" for="v-sqft">Approx. square feet <span class="opt">Optional</span></label><input type="text" id="v-sqft" name="sqft" maxlength="20" inputmode="numeric" placeholder="e.g. 2,400"></div>
+      <div class="field"><label class="lbl" for="v-condition">Condition</label><select id="v-condition" name="condition" required><option value="" disabled selected>Choose one</option>${opts(VAL_CONDITION)}</select></div>
+      <fieldset class="field chips"><legend class="lbl">Recent upgrades <span class="opt">Pick any</span></legend>
+        <div class="chip-row">${VAL_UPGRADES.map((x) => `<label class="chip"><input type="checkbox" name="upgrades" value="${esc(x)}"><span>${esc(x)}</span></label>`).join("")}</div></fieldset>
+      <div class="row">
+        <div class="field"><label class="lbl" for="v-timing">Thinking of selling</label><select id="v-timing" name="timing" required><option value="" disabled selected>When?</option>${opts(VAL_TIMING)}</select></div>
+        <div class="field"><label class="lbl" for="v-buying">Also buying?</label><select id="v-buying" name="buying" required><option value="" disabled selected>Choose one</option>${opts(VAL_BUYING)}</select></div>
+      </div>
+      <div class="row">
+        <div class="field"><label class="lbl" for="v-name">Name</label><input type="text" id="v-name" name="name" required maxlength="80" autocomplete="name"></div>
+        <div class="field"><label class="lbl" for="v-phone">Phone</label><input type="tel" id="v-phone" name="phone" required maxlength="30" autocomplete="tel"></div>
+      </div>
+      <div class="field"><label class="lbl" for="v-email">Email</label><input type="email" id="v-email" name="email" required maxlength="120" autocomplete="email"></div>
+      <div class="field"><label class="lbl" for="v-note">Anything else you want ${esc((site.name || "").split(" ")[0] || "Lana")} to know? <span class="opt">Optional</span></label><textarea id="v-note" name="note" maxlength="500" rows="3" placeholder="e.g. new roof in 2023, backs to open space"></textarea></div>
+      <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button type="submit" class="solid">Get my personalized home valuation</button>
+      <p class="err" id="val-err" role="alert"></p>
+      <p class="fine">By submitting you agree to be contacted by ${esc(site.name)} by phone, text or email. No spam.</p>
+    </form>
+    <div id="val-done" class="done" hidden>
+      <p class="eyebrow">Thank you</p>
+      <h2>Your personalized valuation is in the works</h2>
+      <p class="section-sub" id="val-done-msg">I&#39;ll personally prepare your home valuation and be in touch shortly.</p>
+    </div>
+  </div>
+</dialog>
+
 <script>
   const GUIDES = ${JSON.stringify(guideMeta).replace(/</g, "\\u003c")};
   const BOOKING = ${JSON.stringify(safeUrl(cfg.bookingUrl)).replace(/</g, "\\u003c")};
@@ -695,6 +737,23 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   };
   document.querySelectorAll("[data-referral]").forEach((b) => b.addEventListener("click", () => { setDir(b.dataset.referral === "in" ? "in" : "out"); fillMe(rf); refDlg.showModal(); }));
   document.querySelector("[data-close-ref]").addEventListener("click", () => refDlg.close());
+  const valDlg = document.getElementById("val"), vf = document.getElementById("val-form");
+  document.querySelectorAll("[data-valuation]").forEach((b) => b.addEventListener("click", () => { fillMe(vf); valDlg.showModal(); }));
+  document.querySelector("[data-close-val]").addEventListener("click", () => valDlg.close());
+  vf.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const err = document.getElementById("val-err"); err.textContent = "";
+    if (!vf.checkValidity()) { err.textContent = "Please answer every question so I can value your home accurately."; vf.reportValidity(); return; }
+    const b = vf.querySelector("button[type=submit]"); b.disabled = true; b.textContent = "Sending…";
+    try {
+      const r = await fetch("/valuation", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(new FormData(vf)), upgrades: new FormData(vf).getAll("upgrades"), via: form.elements.via.value }) });
+      if (!r.ok) throw new Error();
+      const street = vf.elements.address.value.split(",")[0].trim();
+      document.getElementById("val-done-msg").textContent = "I'll study recent sales around " + street + " and personally prepare your home valuation. I'll be in touch shortly." + (vf.elements.buying.value === "Yes" ? " We'll talk about your next home too." : "");
+      saveMe(vf);
+      vf.hidden = true; document.getElementById("val-done").hidden = false;
+    } catch { b.disabled = false; b.textContent = "Get my personalized home valuation"; err.textContent = "Something went wrong. Please try again."; }
+  });
   const syncSell = () => { const v = rf.elements.selling.value, a = rf.elements.address;
     document.getElementById("r-addr-wrap").hidden = !v || v === "No"; a.required = v === "Yes"; };
   rf.elements.selling.addEventListener("change", syncSell);
@@ -788,6 +847,54 @@ export const LEAD_SOURCE = "Link in Bio";
 export const AGENT_PRIORITIES = ["Local market expert", "Years of experience", "Patient & explains", "Fast-acting", "Strong negotiator", "Quick to respond", "Luxury expertise", "First-time buyers", "Investment savvy", "Family & schools", "Acreage & land", "Mountain homes", "Waterfront", "Has a team"];
 export const TRUST_PICK = "Not sure, trusts Lana to choose";
 export const SELL_OPTS = ["Yes", "No", "Thinking about it"];
+// "What Is My Home Worth?" questionnaire.
+export const VAL_BEDS = ["1", "2", "3", "4", "5", "6+"];
+export const VAL_BATHS = ["1", "1.5", "2", "2.5", "3", "3.5", "4+"];
+export const VAL_CONDITION = ["Move-in ready", "Needs some updates", "Needs work"];
+export const VAL_UPGRADES = ["Kitchen", "Bathrooms", "Flooring", "Roof", "Windows", "HVAC / furnace", "Finished basement", "Yard / landscaping", "Fresh paint", "Solar"];
+export const VAL_TIMING = ["0–3 months", "3–6 months", "6–12 months", "12+ months", "Just curious"];
+export const VAL_BUYING = ["Yes", "No", "Not sure yet"];
+export const isValuationLink = (l) => String(l?.url || "") === "#valuation" || /home (is )?worth|home valu/i.test(String(l?.label || ""));
+
+export function parseValuation(data) {
+  if (!data || typeof data !== "object" || data.company) return { error: "invalid" };
+  const c = (v, n) => String(v ?? "").trim().slice(0, n);
+  const pick = (list, v) => list.find((o) => o === String(v ?? "").trim()) || "";
+  const v = { name: c(data.name, 80), email: c(data.email, 120), phone: c(data.phone, 30), address: c(data.address, 160),
+    beds: pick(VAL_BEDS, data.beds), baths: pick(VAL_BATHS, data.baths), sqft: c(data.sqft, 20), condition: pick(VAL_CONDITION, data.condition),
+    upgrades: [...new Set((Array.isArray(data.upgrades) ? data.upgrades : []).filter((x) => VAL_UPGRADES.includes(x)))],
+    timing: pick(VAL_TIMING, data.timing), buying: pick(VAL_BUYING, data.buying), note: c(data.note, 500),
+    via: VIA[String(data.via || "").toLowerCase()] || "" };
+  if (!v.address) return { error: "home address required" };
+  if (!v.beds || !v.baths) return { error: "bedrooms and bathrooms required" };
+  if (!v.condition || !v.timing || !v.buying) return { error: "please answer every question" };
+  if (!v.name) return { error: "name required" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email)) return { error: "valid email required" };
+  if (v.phone.replace(/\D/g, "").length < 7) return { error: "valid phone required" };
+  return { val: v };
+}
+
+export function valuationSummary(v) {
+  return ["HOME VALUATION REQUEST", `Name: ${v.name}`, `Email: ${v.email}`, `Phone: ${v.phone}`, `Address: ${v.address}`,
+    `Beds / baths: ${v.beds} bd / ${v.baths} ba`, ...(v.sqft ? [`Approx. sq ft: ${v.sqft}`] : []), `Condition: ${v.condition}`,
+    `Recent upgrades: ${v.upgrades.length ? v.upgrades.join(", ") : "None listed"}`, `Thinking of selling: ${v.timing}`, `Also buying: ${v.buying}`,
+    ...(v.note ? [`Note: ${v.note}`] : []), ...(v.via ? [`Came from: ${v.via}`] : [])].join("\n");
+}
+
+export function buildFubValuationEvent(v) {
+  const [firstName, ...rest] = v.name.split(/\s+/);
+  const tags = ["Link in Bio", "Seller - Home Valuation", v.buying === "Yes" ? "Buyer/Seller" : "Seller", `Timeframe: ${v.timing}`];
+  if (v.via) tags.push(`Via ${v.via}`);
+  return {
+    source: LEAD_SOURCE,
+    system: "Listing DM Bot",
+    type: "Seller Inquiry",
+    message: `Home valuation: ${v.address} · ${v.beds} bd / ${v.baths} ba${v.sqft ? ` · ${v.sqft} sq ft` : ""} · ${v.condition} · selling ${v.timing}${v.buying === "Yes" ? " · also buying" : ""}${v.note ? ` · Note: ${v.note}` : ""}`,
+    description: valuationSummary(v),
+    property: { street: v.address },
+    person: { firstName, lastName: rest.join(" "), emails: [{ value: v.email }], phones: [{ value: v.phone }], tags },
+  };
+}
 export const REF_PLANS = ["Buying", "Renting first", "Not sure yet"];
 
 export function parseLead(data, guides = DEFAULT_GUIDES) {
