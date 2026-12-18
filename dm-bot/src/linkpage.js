@@ -140,7 +140,6 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
           ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
           ${/out of colorado/i.test(g.area) ? `<button type="button" class="ref-link" data-referral="out">Request a trusted agent in your new state &rarr;</button>` : /to colorado/i.test(g.area) ? `<button type="button" class="ref-link" data-referral="in">Request a trusted agent in your current state &rarr;</button>` : ""}
           <button type="button" class="solid slim" data-guide="${g.id}">Free guide</button>
-          ${safeUrl(g.learnUrl) ? `<a class="text-link" href="${esc(safeUrl(g.learnUrl))}" target="_blank" rel="noopener">Learn more &rarr;</a>` : ""}
         </div>
       </article>`;
     }).join("")}</div>
