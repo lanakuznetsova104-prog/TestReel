@@ -712,7 +712,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   if (pre !== null && GUIDES.some((x) => String(x.id) === pre)) openReg(pre);
   document.querySelector("[data-close]").addEventListener("click", () => dlg.close());
   // Thank-you wording that fits what they signed up for.
-  const thanks = (gid, role, ready) => {
+  const thanks = (gid, role, ready, move) => {
+    if (move === "up") return ["Let's plan together", "More room is on the way", "I'll reach out personally to map out the timing of your sale and your next home, so you only move once."];
+    if (move === "down") return ["Let's plan together", "Your next chapter starts here", "I'll reach out personally to map out selling your home and finding the right-size next one, at your pace."];
     const g = GUIDES.find((x) => String(x.id) === String(gid));
     const area = g ? g.area.replace(/ New Builds$/, "") : "";
     const guideLine = g ? (ready ? "Your " + g.title + " is ready below. " : "I'll personally send your " + g.title + " shortly. ") : "";
@@ -742,7 +744,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       if (!r.ok) throw new Error(data.error || "error");
       saveMe(form);
       form.hidden = true; document.getElementById("done").hidden = false;
-      const c = thanks(form.elements.guide.value, (form.querySelector("input[name=role]:checked") || {}).value || "", !!data.download_url);
+      const c = thanks(form.elements.guide.value, (form.querySelector("input[name=role]:checked") || {}).value || "", !!data.download_url, form.elements.move.value);
       document.getElementById("done-eyebrow").textContent = c[0];
       document.getElementById("done-title").textContent = c[1];
       document.getElementById("done-msg").textContent = c[2];
