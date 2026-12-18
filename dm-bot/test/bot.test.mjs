@@ -627,6 +627,10 @@ test("upsizing / downsizing cards -> FUB Upsizer / Downsizer tag", async () => {
   const up = parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "up" }).lead;
   assert.ok(buildFubLeadEvent(up).person.tags.includes("Upsizer"));
   assert.match(leadSummary(up), /Interested in: Upsizing/);
+  const noted = parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "up", note: "Need a bigger yard" }).lead;
+  assert.match(leadSummary(noted), /Note: Need a bigger yard/);
+  assert.match(buildFubLeadEvent(noted).message, /Upsizing · Note: Need a bigger yard/);
+  assert.match(html, /id="note-wrap" hidden/);
   const down = parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "down" }).lead;
   assert.ok(buildFubLeadEvent(down).person.tags.includes("Downsizer"));
   assert.equal(parseLead({ ...base, budget: BUDGETS[1], lender: LENDER[0], move: "sideways" }).lead.move, "");

@@ -469,7 +469,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <form id="lead" novalidate>
       <p class="eyebrow" id="reg-area"></p>
       <h2 id="reg-title">Get the guide</h2>
-      <p class="section-sub">Tell me a little about you and the guide is yours.</p>
+      <p class="section-sub" id="reg-sub">Tell me a little about you and the guide is yours.</p>
       <p class="welcome" id="welcome" hidden>Welcome back, <span id="wb-name"></span>! Your details are filled in. <button type="button" class="ref-link" id="not-me">Not you?</button></p>
       <input type="hidden" name="guide">
       <input type="hidden" name="move">
@@ -492,6 +492,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       <div class="field"><label class="lbl" for="f-q">The one question you'd most like answered</label>
         <select id="f-q" name="question" required><option value="" disabled selected>Choose a question</option>${opts(QUESTIONS)}</select></div>
       <div class="field" id="other-wrap" hidden><label class="lbl" for="f-other">Your question</label><textarea id="f-other" name="question_other" maxlength="500" rows="3"></textarea></div>
+      <div class="field" id="note-wrap" hidden><label class="lbl" for="f-note">Anything else you want ${esc((site.name || "").split(" ")[0] || "Lana")} to know? <span class="opt">Optional</span></label><textarea id="f-note" name="note" maxlength="500" rows="3" placeholder="e.g. need a bigger yard, want single-level living, timing with school"></textarea></div>
       <input class="hp" name="company" tabindex="-1" autocomplete="off" aria-hidden="true">
       <button type="submit" class="solid">Register</button>
       <p class="err" id="err" role="alert"></p>
@@ -633,6 +634,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     document.getElementById("reg-area").textContent = g ? g.area : "";
     document.getElementById("reg-title").textContent = g ? g.title : "Ask me anything";
     form.elements.move.value = "";
+    form.querySelector("button[type=submit]").textContent = "Register";
+    document.getElementById("note-wrap").hidden = true; form.elements.note.value = "";
+    document.getElementById("reg-sub").textContent = "Tell me a little about you and the guide is yours.";
     dlg.showModal();
   };
   const MOVES = ${JSON.stringify(MOVES).replace(/</g, "\\u003c")};
@@ -641,6 +645,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     form.elements.move.value = b.dataset.move;
     document.getElementById("reg-area").textContent = m.area;
     document.getElementById("reg-title").textContent = m.title;
+    document.getElementById("reg-sub").textContent = "Tell me a little about your plans and we'll map out both moves together.";
+    form.querySelector("button[type=submit]").textContent = "Let's plan together";
+    document.getElementById("note-wrap").hidden = false;
     const bs = form.querySelector('input[name=role][value="Buying & selling"]');
     if (bs && !form.querySelector("input[name=role]:checked")) { bs.checked = true; bs.dispatchEvent(new Event("change", { bubbles: true })); }
   }));
@@ -753,7 +760,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
       }
     } catch (x) {
       err.textContent = "Something went wrong. Please check your details and try again.";
-      btn.disabled = false; btn.textContent = "Register";
+      btn.disabled = false; btn.textContent = form.elements.move.value ? "Let's plan together" : "Register";
     }
   });
 </script>
@@ -787,6 +794,7 @@ export function parseLead(data, guides = DEFAULT_GUIDES) {
     via: VIA[String(data.via || "").toLowerCase()] || "",
     returning: data.returning === "1",
     move: MOVES[String(data.move || "")] ? String(data.move) : "",
+    note: clip(data.note, 500),
     guide: null,
   };
   if (!lead.name) return { error: "name required" };
@@ -892,6 +900,7 @@ export function leadSummary(lead) {
     ...(lead.lender ? [`Financing: ${lead.lender}`] : []),
     `Question: ${lead.question}${lead.question === "Something else" && lead.question_other ? ` (${lead.question_other})` : ""}`,
     ...(lead.move ? [`Interested in: ${MOVES[lead.move].area}`] : []),
+    ...(lead.note ? [`Note: ${lead.note}`] : []),
     `Guide: ${lead.guide ? lead.guide.title : "(none, general question)"}`,
     ...(lead.via ? [`Came from: ${lead.via}`] : []),
     ...(lead.returning ? ["Returning visitor: yes (has signed up on this page before)"] : []),
@@ -917,7 +926,7 @@ export function buildFubLeadEvent(lead) {
     source: LEAD_SOURCE,
     system: "Listing DM Bot",
     type: lead.role === "Selling" ? "Seller Inquiry" : "Registration",
-    message: lead.question === "Something else" && lead.question_other ? lead.question_other : lead.question,
+    message: (lead.question === "Something else" && lead.question_other ? lead.question_other : lead.question) + (lead.move ? ` · ${MOVES[lead.move].area}` : "") + (lead.note ? ` · Note: ${lead.note}` : ""),
     description: leadSummary(lead),
     person: {
       firstName,
