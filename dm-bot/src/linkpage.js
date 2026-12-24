@@ -822,12 +822,12 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     mapDlg.showModal();
   }));
   document.querySelector("[data-close-map]").addEventListener("click", () => mapDlg.close());
-  // After 1 minute on a map, a small card asks for name, email and phone (once per visit).
+  // After 30 seconds on a map, a small card asks for name, email and phone (once per visit).
   const mn = document.getElementById("mapnudge"); let mnTimer = 0, mnArea = "";
   const mnSeen = () => { try { return sessionStorage.getItem("mapnudge"); } catch { return null; } };
   const mnShow = () => { if (mnSeen() || !mapDlg.open) return; try { sessionStorage.setItem("mapnudge", "1"); } catch {}
     document.getElementById("mapnudge-area").textContent = mnArea ? " in " + mnArea : ""; fillMe(mn); mn.hidden = false; };
-  document.querySelectorAll("[data-map]").forEach((b) => b.addEventListener("click", () => { mnArea = b.dataset.mapTitle || ""; clearTimeout(mnTimer); if (!mnSeen()) mnTimer = setTimeout(mnShow, 60000); }));
+  document.querySelectorAll("[data-map]").forEach((b) => b.addEventListener("click", () => { mnArea = b.dataset.mapTitle || ""; clearTimeout(mnTimer); if (!mnSeen()) mnTimer = setTimeout(mnShow, 30000); }));
   mapDlg.addEventListener("close", () => { clearTimeout(mnTimer); mn.hidden = true; });
   document.querySelector("[data-close-nudge]").addEventListener("click", () => { mn.hidden = true; });
   mn.addEventListener("submit", async (e) => {
