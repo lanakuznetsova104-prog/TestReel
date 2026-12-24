@@ -296,6 +296,9 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .dot[aria-current="true"] { background:var(--ink); width:20px; border-radius:4px; transition:width .2s; }
   .listing h3 a { color:inherit; text-decoration:none; }
   .row-links { display:flex; gap:18px; margin-top:10px !important; }
+  .mapbox { margin:18px 0 0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--paper); }
+  .mapbox iframe { width:100%; aspect-ratio:4/3; border:0; display:block; }
+  .maplink { display:inline-block; margin-top:12px; color:var(--ink); font-weight:600; font-size:.92rem; text-decoration:underline; text-underline-offset:3px; }
   .videos { margin-top:18px; display:grid; gap:16px; }
   .video { margin:0; background:var(--paper); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
   .video iframe { width:100%; aspect-ratio:16/9; border:0; display:block; background:#000; }
@@ -416,6 +419,13 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   </section>` : ""}
 
   ${S.guides ? carousel(areaGuides, "guides", "Local Guides", "Living south of Denver: swipe through free guides to each community", "Learn about the neighborhood") : ""}
+
+  ${S.map && site.mapUrl ? `<section aria-labelledby="map">
+    <h2 id="map">${esc(site.mapTitle || "Explore the Area")}</h2>
+    ${site.mapSub ? `<p class="section-sub">${esc(site.mapSub)}</p>` : ""}
+    <figure class="mapbox"><iframe src="${esc(site.mapUrl)}" title="${esc(site.mapTitle || "Map")}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></figure>
+    <p class="center"><a class="maplink" href="${esc(site.mapUrl.replace("/embed?", "/viewer?"))}" target="_blank" rel="noopener">Open the full map</a></p>
+  </section>` : ""}
 
   ${S.relocation ? pair(relGuides) : ""}
 

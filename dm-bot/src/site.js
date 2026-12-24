@@ -81,6 +81,9 @@ export function defaultSite(cfg) {
       cfg.aboutText ||
       "Helping buyers and sellers across Castle Rock, Castle Pines and the south metro with design-minded guidance and local know-how.",
     aboutUrl: cfg.aboutUrl || "",
+    mapTitle: "Explore the Area",
+    mapSub: "Tap a pin to see what's nearby",
+    mapUrl: "https://www.google.com/maps/d/u/0/embed?mid=1_TSuIE7xNuEZKohXqfJnL4Owv5kmoo0&ehbc=2E312F",
     brokerage: cfg.brokerage || "",
     license: cfg.license || "",
     colors: { ...THEMES[0] },
@@ -129,12 +132,19 @@ export function defaultSite(cfg) {
       url: g.url || "",
       category: ["newbuild", "relocation"].includes(g.category) ? g.category : "area",
     })),
-    sections: { about: true, gallery: true, videos: true, guides: true, relocation: true, newbuilds: true, listings: true, question: true, sizers: true, reviews: true, newsletter: true },
+    sections: { about: true, gallery: true, videos: true, guides: true, map: true, relocation: true, newbuilds: true, listings: true, question: true, sizers: true, reviews: true, newsletter: true },
   };
 }
 
 // ---------- validation ----------
 const clip = (s, n) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
+// Google My Maps embed only. Accepts the link or the whole <iframe> code.
+export const safeMap = (u) => {
+  let v = String(u || "").trim();
+  const m = v.match(/src=["']([^"']+)["']/i); if (m) v = m[1];
+  v = v.replace(/&amp;/g, "&");
+  return /^https:\/\/www\.google\.com\/maps\/d\/(u\/\d\/)?embed\?mid=[\w-]+(&[\w=%.-]*)*$/.test(v) ? v : "";
+};
 const isHex = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ""));
 export const safeHttps = (u) => {
   const s = String(u || "").trim();
@@ -183,6 +193,9 @@ export function sanitizeSite(input, defaults) {
     aboutTitle: clip(i.aboutTitle ?? d.aboutTitle, 120),
     aboutText: clip(i.aboutText ?? d.aboutText, 900),
     aboutUrl: safeHttps(i.aboutUrl ?? d.aboutUrl),
+    mapTitle: clip(i.mapTitle ?? d.mapTitle, 80),
+    mapSub: clip(i.mapSub ?? d.mapSub, 160),
+    mapUrl: "mapUrl" in i ? safeMap(i.mapUrl) : d.mapUrl,
     brokerage: clip(i.brokerage ?? d.brokerage, 120),
     license: clip(i.license ?? d.license, 60),
     colors: {
@@ -497,6 +510,9 @@ function renderAdmin(cfg) {
     <label for="aboutTitle">About headline</label><input type="text" id="aboutTitle" data-f="aboutTitle" maxlength="120">
     <label for="aboutText">About text</label><textarea id="aboutText" data-f="aboutText" maxlength="900"></textarea>
     <label for="aboutUrl">"More about me" link</label><input type="url" id="aboutUrl" data-f="aboutUrl" placeholder="https://">
+    <label for="mapTitle">Map heading</label><input type="text" id="mapTitle" data-f="mapTitle" maxlength="80">
+    <label for="mapSub">Map line under the heading</label><input type="text" id="mapSub" data-f="mapSub" maxlength="160">
+    <label for="mapUrl">Google map (paste the embed code or link from Google My Maps)</label><input type="text" id="mapUrl" data-f="mapUrl" placeholder="&lt;iframe src=&quot;https://www.google.com/maps/d/…&quot;">
     <div class="grid2">
       <div><label for="brokerage">Brokerage</label><input type="text" id="brokerage" data-f="brokerage" maxlength="120"></div>
       <div><label for="license">License #</label><input type="text" id="license" data-f="license" maxlength="60"></div>
@@ -571,6 +587,7 @@ function renderAdmin(cfg) {
     <label class="check"><input type="checkbox" data-s="gallery"> Luxury home gallery</label>
     <label class="check"><input type="checkbox" data-s="videos"> Videos</label>
     <label class="check"><input type="checkbox" data-s="guides"> Local guides</label>
+    <label class="check"><input type="checkbox" data-s="map"> Map</label>
     <label class="check"><input type="checkbox" data-s="relocation"> Moving to / from Colorado</label>
     <label class="check"><input type="checkbox" data-s="newbuilds"> New construction &amp; custom homes</label>
     <label class="check"><input type="checkbox" data-s="listings"> Featured listings (from your sheet)</label>

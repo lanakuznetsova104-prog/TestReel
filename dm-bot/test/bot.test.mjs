@@ -670,3 +670,10 @@ test("home valuation questionnaire -> FUB Seller - Home Valuation", async () => 
   assert.match(L.parseValuation({ ...good, beds: "9" }).error, /bedrooms/);
 });
 
+
+test("map section embeds only Google My Maps", async () => {
+  const { safeMap } = await import("../src/site.js");
+  assert.equal(safeMap('<iframe src="https://www.google.com/maps/d/u/0/embed?mid=abc_1&ehbc=2E312F" width="640"></iframe>'), "https://www.google.com/maps/d/u/0/embed?mid=abc_1&ehbc=2E312F");
+  assert.equal(safeMap("https://evil.example/embed?mid=abc"), "");
+  assert.equal(safeMap('https://www.google.com/maps/d/embed?mid=a" onload="x'), "");
+});
