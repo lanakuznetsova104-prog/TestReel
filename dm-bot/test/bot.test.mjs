@@ -686,3 +686,14 @@ test("several maps: viewer links become embeds, labels kept", async () => {
     { label: "", url: "https://www.google.com/maps/d/u/0/embed?mid=1_TS&ehbc=2E312F" },
   ]);
 });
+
+test("map visitor lead: needs name, email, phone; tagged for FUB", async () => {
+  const { parseMapLead, buildFubMapLeadEvent } = await import("../src/linkpage.js");
+  assert.ok(parseMapLead({ name: "Ann", email: "bad", phone: "3035550111" }).error);
+  const { m } = parseMapLead({ name: "Ann Lee", email: "ann@example.com", phone: "303-555-0111", area: "Castle Rock", via: "instagram" });
+  const ev = buildFubMapLeadEvent(m);
+  assert.equal(ev.person.firstName, "Ann");
+  assert.ok(ev.person.tags.includes("Map Explorer") && ev.person.tags.includes("Area: Castle Rock"));
+  const res = await (await import("../src/worker.js")).default.fetch(new Request("https://x/maplead", { method: "POST", body: JSON.stringify({ name: "Ann" }) }), {}, { waitUntil() {} });
+  assert.equal(res.status, 400);
+});

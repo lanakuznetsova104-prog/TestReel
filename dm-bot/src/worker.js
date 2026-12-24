@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { handleMessage, parseCsv } from "./core.js";
 import { verifySignature, parseWebhook, graphClient } from "./meta.js";
-import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, parseReferral, buildFubReferralEvent, referralSummary, parseValuation, buildFubValuationEvent, valuationSummary, DEFAULT_GUIDES } from "./linkpage.js";
+import { renderLinkPage, parseLead, buildFubLeadEvent, leadSummary, parseSubscriber, buildFubSubscribeEvent, parseReferral, buildFubReferralEvent, referralSummary, parseValuation, buildFubValuationEvent, valuationSummary, parseMapLead, buildFubMapLeadEvent, mapLeadSummary, DEFAULT_GUIDES } from "./linkpage.js";
 import { sendToFub, sendAlert } from "./core.js";
 import { handleSiteRoutes, loadSite } from "./site.js";
 
@@ -285,6 +285,20 @@ export default {
           await fubSend(env, cfg, buildFubValuationEvent(val), "valuation");
           if (cfg.resendApiKey && cfg.alertEmail)
             await sendAlert(fetch, cfg, { subject: `Home valuation request: ${val.name} · ${val.address}`, text: valuationSummary(val) }).catch((e) => console.log("alert_failed", e.message));
+        })()
+      );
+      return Response.json({ ok: true });
+    }
+
+    if (request.method === "POST" && url.pathname === "/maplead") {
+      const cfg = config(env);
+      const { m, error } = parseMapLead(await request.json().catch(() => null));
+      if (!m) return Response.json({ error }, { status: 400 });
+      ctx.waitUntil(
+        (async () => {
+          await fubSend(env, cfg, buildFubMapLeadEvent(m), "maplead");
+          if (cfg.resendApiKey && cfg.alertEmail)
+            await sendAlert(fetch, cfg, { subject: `Map visitor: ${m.name}${m.area ? ` · ${m.area}` : ""}`, text: mapLeadSummary(m) }).catch((e) => console.log("alert_failed", e.message));
         })()
       );
       return Response.json({ ok: true });

@@ -315,6 +315,18 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .mapbox iframe { width:100%; aspect-ratio:4/3; border:0; display:block; }
   .mapbox figcaption { padding:12px 14px; font:600 1.05rem/1.3 var(--serif); color:var(--ink); }
   .mapbox .maplink { display:block; text-align:center; padding:10px; margin:0; border-top:1px solid var(--line); }
+  .mapwrap { position:relative; }
+  .mapnudge { position:absolute; left:10px; right:10px; bottom:10px; background:var(--paper); border:1px solid var(--line); border-radius:12px; padding:14px 14px 12px; box-shadow:0 8px 28px rgba(0,20,50,.25); animation:mnUp .35s ease-out; }
+  @keyframes mnUp { from { transform:translateY(16px); opacity:0; } to { transform:none; opacity:1; } }
+  .mapnudge .close { position:absolute; top:6px; right:8px; }
+  .mapnudge input:not(.hp) { width:100%; margin:0 0 8px; padding:9px 11px; font:inherit; font-size:.95rem; border:1px solid var(--line); border-radius:8px; background:var(--ivory); }
+  .mapnudge .hp { position:absolute; left:-9999px; }
+  .mapnudge button[type=submit] { width:100%; }
+  .mn-title { font:600 1.15rem/1.25 var(--serif); color:var(--ink); margin:0 28px 4px 0; }
+  .mn-sub { font-size:.88rem; color:var(--muted, #6b6f76); margin:0 0 10px; }
+  .mn-err { color:#a33; font-size:.85rem; margin:6px 0 0; min-height:0; }
+  .mn-done { margin:4px 0; font:600 1.05rem/1.4 var(--serif); color:var(--ink); }
+  #mapdlg .mapbox iframe { aspect-ratio:3/4; max-height:70dvh; }
   button.text-link.map-btn { background:none; border:0; border-bottom:1px solid var(--accent); padding:0 0 1px; border-radius:0; font-family:inherit; cursor:pointer; }
   .maplink { display:inline-block; margin-top:12px; color:var(--ink); font-weight:600; font-size:.92rem; text-decoration:underline; text-underline-offset:3px; }
   .videos { margin-top:18px; display:grid; gap:16px; }
@@ -596,7 +608,23 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     <button type="button" class="close" aria-label="Close" data-close-map>&times;</button>
     <p class="eyebrow">Explore the map</p>
     <h2 id="mapdlg-title"></h2>
-    <div class="mapbox"><iframe id="mapdlg-frame" title="Map" loading="lazy"></iframe></div>
+    <p class="section-sub">Click on a pin to learn more.</p>
+    <div class="mapbox mapwrap"><iframe id="mapdlg-frame" title="Map" loading="lazy"></iframe>
+      <form class="mapnudge" id="mapnudge" hidden novalidate>
+        <button type="button" class="close" aria-label="Close" data-close-nudge>&times;</button>
+        <div id="mapnudge-form">
+          <p class="mn-title">Like what you see<span id="mapnudge-area"></span>?</p>
+          <p class="mn-sub">Leave your details and I&#39;ll send you local tips and homes that fit.</p>
+          <input name="name" autocomplete="name" placeholder="Name" required>
+          <input name="email" type="email" autocomplete="email" placeholder="Email" required>
+          <input name="phone" type="tel" autocomplete="tel" placeholder="Phone" required>
+          <input name="company" tabindex="-1" autocomplete="off" class="hp" aria-hidden="true">
+          <button type="submit" class="solid slim">Send me local info</button>
+          <p class="mn-err" role="alert"></p>
+        </div>
+        <p class="mn-done" hidden>Thank you! I&#39;ll be in touch soon.</p>
+      </form>
+    </div>
     <p class="center"><a class="maplink" id="mapdlg-open" target="_blank" rel="noopener">Open the full map</a></p>
   </div>
 </dialog>
@@ -794,6 +822,25 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
     mapDlg.showModal();
   }));
   document.querySelector("[data-close-map]").addEventListener("click", () => mapDlg.close());
+  // After 2 minutes on a map, a small card asks for name, email and phone (once per visit).
+  const mn = document.getElementById("mapnudge"); let mnTimer = 0, mnArea = "";
+  const mnSeen = () => { try { return sessionStorage.getItem("mapnudge"); } catch { return null; } };
+  const mnShow = () => { if (mnSeen() || !mapDlg.open) return; try { sessionStorage.setItem("mapnudge", "1"); } catch {}
+    document.getElementById("mapnudge-area").textContent = mnArea ? " in " + mnArea : ""; fillMe(mn); mn.hidden = false; };
+  document.querySelectorAll("[data-map]").forEach((b) => b.addEventListener("click", () => { mnArea = b.dataset.mapTitle || ""; clearTimeout(mnTimer); if (!mnSeen()) mnTimer = setTimeout(mnShow, 120000); }));
+  mapDlg.addEventListener("close", () => { clearTimeout(mnTimer); mn.hidden = true; });
+  document.querySelector("[data-close-nudge]").addEventListener("click", () => { mn.hidden = true; });
+  mn.addEventListener("submit", async (e) => {
+    e.preventDefault(); const err = mn.querySelector(".mn-err"); err.textContent = "";
+    if (!mn.checkValidity()) { err.textContent = "Please add your name, email and phone."; return; }
+    const b = mn.querySelector("button[type=submit]"); b.disabled = true; b.textContent = "Sending…";
+    try {
+      const r = await fetch("/maplead", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...Object.fromEntries(new FormData(mn)), area: mnArea, via: form.elements.via.value }) });
+      if (!r.ok) throw new Error();
+      saveMe(mn); document.getElementById("mapnudge-form").hidden = true; mn.querySelector(".mn-done").hidden = false;
+      setTimeout(() => { mn.hidden = true; }, 4000);
+    } catch { b.disabled = false; b.textContent = "Send me local info"; err.textContent = "Something went wrong. Please try again."; }
+  });
   const valDlg = document.getElementById("val"), vf = document.getElementById("val-form");
   document.querySelectorAll("[data-valuation]").forEach((b) => b.addEventListener("click", () => { fillMe(vf); valDlg.showModal(); }));
   document.querySelector("[data-close-val]").addEventListener("click", () => valDlg.close());
@@ -951,6 +998,25 @@ export function buildFubValuationEvent(v) {
     property: { street: v.address },
     person: { firstName, lastName: rest.join(" "), emails: [{ value: v.email }], phones: [{ value: v.phone }], tags },
   };
+}
+export function parseMapLead(data) {
+  if (!data || typeof data !== "object" || data.company) return { error: "invalid" };
+  const c = (v, n) => String(v ?? "").trim().slice(0, n);
+  const m = { name: c(data.name, 80), email: c(data.email, 120), phone: c(data.phone, 30), area: c(data.area, 60), via: VIA[String(data.via || "").toLowerCase()] || "" };
+  if (!m.name) return { error: "name required" };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m.email)) return { error: "valid email required" };
+  if (m.phone.replace(/\D/g, "").length < 7) return { error: "valid phone required" };
+  return { m };
+}
+export const mapLeadSummary = (m) => ["MAP VISITOR", `Name: ${m.name}`, `Email: ${m.email}`, `Phone: ${m.phone}`, `Was exploring: ${m.area || "the area map"}`, ...(m.via ? [`Came from: ${m.via}`] : [])].join("\n");
+export function buildFubMapLeadEvent(m) {
+  const [firstName, ...rest] = m.name.split(/\s+/);
+  const tags = ["Link in Bio", "Map Explorer", ...(m.area ? [`Area: ${m.area}`] : [])];
+  if (m.via) tags.push(`Via ${m.via}`);
+  return { source: LEAD_SOURCE, system: "Listing DM Bot", type: "General Inquiry",
+    message: `Explored the ${m.area || "area"} map on the link page and asked for local info.`,
+    description: mapLeadSummary(m),
+    person: { firstName, lastName: rest.join(" "), emails: [{ value: m.email }], phones: [{ value: m.phone }], tags } };
 }
 export const REF_PLANS = ["Buying", "Renting first", "Not sure yet"];
 
