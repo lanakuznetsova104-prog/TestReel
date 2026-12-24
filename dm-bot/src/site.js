@@ -81,9 +81,9 @@ export function defaultSite(cfg) {
       cfg.aboutText ||
       "Helping buyers and sellers across Castle Rock, Castle Pines and the south metro with design-minded guidance and local know-how.",
     aboutUrl: cfg.aboutUrl || "",
-    mapTitle: "Explore the Area",
-    mapSub: "Tap a pin to see what's nearby",
-    mapUrl: "https://www.google.com/maps/d/u/0/embed?mid=1_TSuIE7xNuEZKohXqfJnL4Owv5kmoo0&ehbc=2E312F\nhttps://www.google.com/maps/d/u/0/embed?mid=19OurR9P0BLFB9p49AjfMgxZItevwS3Y&ll=39.292240326260234%2C-104.90462250000002&z=9",
+    mapTitle: "Living in South Denver",
+    mapSub: "Every suburb explained. Tap a pin to explore.",
+    mapUrl: "https://www.google.com/maps/d/u/0/embed?mid=1_TSuIE7xNuEZKohXqfJnL4Owv5kmoo0&ehbc=2E312F",
     brokerage: cfg.brokerage || "",
     license: cfg.license || "",
     colors: { ...THEMES[0] },
@@ -129,6 +129,7 @@ export function defaultSite(cfg) {
       keywords: g.keywords || g.area || "",
       image: g.image || "",
       learnUrl: g.learnUrl || "",
+      mapUrl: g.mapUrl || "",
       url: g.url || "",
       category: ["newbuild", "relocation"].includes(g.category) ? g.category : "area",
     })),
@@ -252,6 +253,7 @@ export function sanitizeSite(input, defaults) {
         keywords: clip(g?.keywords, 600).toLowerCase(),
         image: safeImg(g?.image),
         learnUrl: safeHttps(g?.learnUrl),
+        mapUrl: safeMap(g?.mapUrl),
         url: safePdf(g?.url), // the PDF: only revealed after registration
         pdfName: clip(g?.pdfName, 120),
         category: ["newbuild", "relocation"].includes(g?.category) ? g.category : "area",
@@ -286,8 +288,12 @@ export function collapseOldNewBuilds(site, defaults) {
 // A guide with no "learn more" link borrows the built-in one for the same area
 // (e.g. Parker -> thelanacollection.com/neighborhoods/parker). A link typed in the editor wins.
 export function fillGuideLinks(site, defaults) {
-  const byArea = new Map(defaults.guides.filter((g) => g.learnUrl).map((g) => [g.area.toLowerCase(), g.learnUrl]));
-  return { ...site, guides: site.guides.map((g) => (g.learnUrl || !byArea.has(g.area.toLowerCase()) ? g : { ...g, learnUrl: byArea.get(g.area.toLowerCase()) })) };
+  const pick = (key) => new Map(defaults.guides.filter((g) => g[key]).map((g) => [g.area.toLowerCase(), g[key]]));
+  const learn = pick("learnUrl"), map = pick("mapUrl");
+  return { ...site, guides: site.guides.map((g) => {
+    const k = g.area.toLowerCase();
+    return { ...g, learnUrl: g.learnUrl || learn.get(k) || "", mapUrl: g.mapUrl || map.get(k) || "" };
+  }) };
 }
 
 export async function loadSite(kv, cfg) {
@@ -840,7 +846,7 @@ function renderAdmin(cfg) {
       cat.value = g.category || "area"; cat.onchange = () => { g.category = cat.value; mark(); };
       gd.append(el("div", { className: "row" }, [fr, el("label", { textContent: "Show in" }), cat,
         ...f("area", "Area", "Castle Rock"), ...f("title", "Guide title", "Castle Rock Living Guide"), ...f("blurb", "Short description"),
-        ...f("keywords", "Comment words (comma separated)", "castle rock"), ...f("learnUrl", "Learn about the neighborhood link", "https://thelanacollection.com/..."),
+        ...f("keywords", "Comment words (comma separated)", "castle rock"), ...f("learnUrl", "Learn about the neighborhood link", "https://thelanacollection.com/..."), ...f("mapUrl", "Google map for this area (My Maps link or embed code; blank = your main map)", "https://www.google.com/maps/d/..."),
         el("label", { textContent: "Guide PDF (sent only after someone registers)" }),
         el("div", { className: "pdfrow" }, [
           el("span", { className: "pdfstate" + (g.url ? " ok" : ""), textContent: g.url ? (g.url.startsWith("/media/") ? "✓ " + (g.pdfName || "PDF uploaded") : "✓ Linked PDF") : "No PDF yet" }),
@@ -867,7 +873,7 @@ function renderAdmin(cfg) {
 
   $("#addVideo").onclick = () => { if (site.videos.length >= 8) return alert("Up to 8 videos."); site.videos.push({ url: "", caption: "" }); mark(); render(); };
   $("#addReview").onclick = () => { if (site.reviews.length >= 12) return alert("Up to 12 reviews."); site.reviews.push({ quote: "", name: "", stars: 5, img: "" }); mark(); render(); };
-  $("#addGuide").onclick = () => { if (site.guides.length >= 30) return alert("Up to 30 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", url: "", category: "area" }); mark(); render(); };
+  $("#addGuide").onclick = () => { if (site.guides.length >= 30) return alert("Up to 30 guides."); site.guides.push({ area: "New area", title: "New Area Living Guide", blurb: "", keywords: "", image: "", learnUrl: "", mapUrl: "", url: "", category: "area" }); mark(); render(); };
   $("#addLink").onclick = () => { site.links.push({ label: "New button", sub: "", url: "", highlight: false }); mark(); render(); };
   $("#addPhoto").onclick = () => {
     if (site.gallery.length >= 12) return alert("The gallery holds up to 12 photos.");

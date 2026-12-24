@@ -26,6 +26,12 @@ export const BUDGETS = ["Under $400K", "$400K–$600K", "$600K–$800K", "$800K�
 export const LENDER = ["I have a lender", "I'd like a lender recommendation", "I plan to use the builder's lender", "Paying cash", "Not sure yet"];
 const BUYING = (role) => /buy|build|relocating to/i.test(role || "");
 // Upsizing / downsizing cards (between "Have a Question?" and the reviews).
+const TOWN_LL = {
+  "castle pines": "39.4719%2C-104.8961", "castle rock": "39.3722%2C-104.8561", "highlands ranch": "39.5539%2C-104.9694",
+  "greenwood village": "39.6172%2C-104.9508", "englewood": "39.6478%2C-104.9878", "lone tree": "39.5372%2C-104.8970",
+  "parker": "39.5186%2C-104.7614", "littleton": "39.6133%2C-105.0166", "denver": "39.7392%2C-104.9903",
+  "centennial": "39.5807%2C-104.8772", "aurora": "39.6650%2C-104.7600",
+};
 export const MOVES = {
   up: { tag: "Upsizer", area: "Upsizing", title: "Let's plan your upsize", blurb: "More room to grow. I'll time your sale and purchase so you move once, not twice.", button: "Start planning" },
   down: { tag: "Downsizer", area: "Downsizing", title: "Let's plan your downsize", blurb: "Less house, more life. I'll sell yours well and find the right-size next home.", button: "Start planning" },
@@ -51,7 +57,7 @@ export const QUESTIONS = [
 
 export const DEFAULT_GUIDES = [
   {"area": "Castle Pines", "keywords": "castle pines", "title": "Castle Pines Living Guide", "blurb": "Golf, open space, master-planned communities and what homes cost.", "learnUrl": "https://thelanacollection.com/neighborhoods/castle-pines", "url": ""},
-  {"area": "Castle Rock", "keywords": "castle rock", "title": "Castle Rock Living Guide", "blurb": "Neighborhoods, trails, downtown dining and a market snapshot.", "learnUrl": "https://thelanacollection.com/neighborhoods/castle-rock", "url": ""},
+  {"area": "Castle Rock", "keywords": "castle rock", "title": "Castle Rock Living Guide", "blurb": "Neighborhoods, trails, downtown dining and a market snapshot.", "learnUrl": "https://thelanacollection.com/neighborhoods/castle-rock", "mapUrl": "https://www.google.com/maps/d/u/0/embed?mid=19OurR9P0BLFB9p49AjfMgxZItevwS3Y&ll=39.292240326260234%2C-104.90462250000002&z=9", "url": ""},
   {"area": "Highlands Ranch", "keywords": "highlands ranch", "title": "Highlands Ranch Living Guide", "blurb": "Rec centers, trails, neighborhoods and what homes cost.", "learnUrl": "https://thelanacollection.com/neighborhoods/highlands-ranch", "url": ""},
   {"area": "Greenwood Village", "keywords": "greenwood village, greenwood", "title": "Greenwood Village Living Guide", "blurb": "Commute, amenities, neighborhoods and a market snapshot.", "learnUrl": "https://thelanacollection.com/neighborhoods/greenwood-village", "url": ""},
   {"area": "Englewood", "keywords": "englewood, inglewood", "title": "Englewood Living Guide", "blurb": "Walkable neighborhoods, light rail, local shops and home values.", "learnUrl": "https://thelanacollection.com/neighborhoods/englewood", "url": ""},
@@ -105,6 +111,14 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
 
   // Guides: Instagram-style swipe carousels (local areas + new construction).
   // Each slide links to the website and opens the gated guide download.
+  // Each area card opens its own Google map, or the main map centered on that town.
+  const mainMap = mapList(site.mapUrl)[0]?.url || "";
+  const areaMap = (g) => {
+    if ((g.category || "area") !== "area") return "";
+    if (g.mapUrl) return g.mapUrl;
+    const ll = TOWN_LL[String(g.area).toLowerCase()];
+    return mainMap && ll ? `${mainMap.replace(/&(ll|z)=[^&]*/g, "")}&ll=${ll}&z=12` : mainMap;
+  };
   const slide = (g, learnText) => {
     const learn = safeUrl(g.learnUrl) || safeUrl(cfg.websiteUrl);
     const img = imgUrl(g.image);
@@ -118,6 +132,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
           ${g.blurb ? `<p>${esc(g.blurb)}</p>` : ""}
           <button type="button" class="solid slim" data-guide="${g.id}">Download the free guide</button>
           ${learn ? `<a class="text-link" href="${esc(learn)}" target="_blank" rel="noopener">${learnText} &rarr;</a>` : ""}
+          ${(() => { const m = areaMap(g); return m ? `<button type="button" class="text-link map-btn" data-map="${esc(m)}" data-map-title="${esc(g.area)}">Explore the map &rarr;</button>` : ""; })()}
         </div>
       </article>`;
   };
@@ -300,6 +315,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .mapbox iframe { width:100%; aspect-ratio:4/3; border:0; display:block; }
   .mapbox figcaption { padding:12px 14px; font:600 1.05rem/1.3 var(--serif); color:var(--ink); }
   .mapbox .maplink { display:block; text-align:center; padding:10px; margin:0; border-top:1px solid var(--line); }
+  button.text-link.map-btn { background:none; border:0; border-bottom:1px solid var(--accent); padding:0 0 1px; border-radius:0; font-family:inherit; cursor:pointer; }
   .maplink { display:inline-block; margin-top:12px; color:var(--ink); font-weight:600; font-size:.92rem; text-decoration:underline; text-underline-offset:3px; }
   .videos { margin-top:18px; display:grid; gap:16px; }
   .video { margin:0; background:var(--paper); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -575,6 +591,15 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   </div>
 </dialog>
 
+<dialog id="mapdlg" aria-labelledby="mapdlg-title">
+  <div class="dlg">
+    <button type="button" class="close" aria-label="Close" data-close-map>&times;</button>
+    <p class="eyebrow">Explore the map</p>
+    <h2 id="mapdlg-title"></h2>
+    <div class="mapbox"><iframe id="mapdlg-frame" title="Map" loading="lazy"></iframe></div>
+    <p class="center"><a class="maplink" id="mapdlg-open" target="_blank" rel="noopener">Open the full map</a></p>
+  </div>
+</dialog>
 <dialog id="val" aria-labelledby="val-title">
   <div class="dlg">
     <button type="button" class="close" aria-label="Close" data-close-val>&times;</button>
@@ -761,6 +786,14 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   };
   document.querySelectorAll("[data-referral]").forEach((b) => b.addEventListener("click", () => { setDir(b.dataset.referral === "in" ? "in" : "out"); fillMe(rf); refDlg.showModal(); }));
   document.querySelector("[data-close-ref]").addEventListener("click", () => refDlg.close());
+  const mapDlg = document.getElementById("mapdlg");
+  document.querySelectorAll("[data-map]").forEach((b) => b.addEventListener("click", () => {
+    document.getElementById("mapdlg-title").textContent = b.dataset.mapTitle || "";
+    document.getElementById("mapdlg-frame").src = b.dataset.map;
+    document.getElementById("mapdlg-open").href = b.dataset.map.replace("/embed?", "/viewer?");
+    mapDlg.showModal();
+  }));
+  document.querySelector("[data-close-map]").addEventListener("click", () => mapDlg.close());
   const valDlg = document.getElementById("val"), vf = document.getElementById("val-form");
   document.querySelectorAll("[data-valuation]").forEach((b) => b.addEventListener("click", () => { fillMe(vf); valDlg.showModal(); }));
   document.querySelector("[data-close-val]").addEventListener("click", () => valDlg.close());
