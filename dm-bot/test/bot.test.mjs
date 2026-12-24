@@ -677,3 +677,12 @@ test("map section embeds only Google My Maps", async () => {
   assert.equal(safeMap("https://evil.example/embed?mid=abc"), "");
   assert.equal(safeMap('https://www.google.com/maps/d/embed?mid=a" onload="x'), "");
 });
+
+test("several maps: viewer links become embeds, labels kept", async () => {
+  const { safeMaps, mapList } = await import("../src/site.js");
+  const out = safeMaps("Parks | https://www.google.com/maps/d/u/0/viewer?mid=19Our&ll=39.29%2C-104.9&z=9\n<iframe src=\"https://www.google.com/maps/d/u/0/embed?mid=1_TS&ehbc=2E312F\"></iframe>\nhttps://bad.example/x");
+  assert.deepEqual(mapList(out), [
+    { label: "Parks", url: "https://www.google.com/maps/d/u/0/embed?mid=19Our&ll=39.29%2C-104.9&z=9" },
+    { label: "", url: "https://www.google.com/maps/d/u/0/embed?mid=1_TS&ehbc=2E312F" },
+  ]);
+});

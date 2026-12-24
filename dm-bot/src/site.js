@@ -83,7 +83,7 @@ export function defaultSite(cfg) {
     aboutUrl: cfg.aboutUrl || "",
     mapTitle: "Explore the Area",
     mapSub: "Tap a pin to see what's nearby",
-    mapUrl: "https://www.google.com/maps/d/u/0/embed?mid=1_TSuIE7xNuEZKohXqfJnL4Owv5kmoo0&ehbc=2E312F",
+    mapUrl: "https://www.google.com/maps/d/u/0/embed?mid=1_TSuIE7xNuEZKohXqfJnL4Owv5kmoo0&ehbc=2E312F\nhttps://www.google.com/maps/d/u/0/embed?mid=19OurR9P0BLFB9p49AjfMgxZItevwS3Y&ll=39.292240326260234%2C-104.90462250000002&z=9",
     brokerage: cfg.brokerage || "",
     license: cfg.license || "",
     colors: { ...THEMES[0] },
@@ -138,13 +138,23 @@ export function defaultSite(cfg) {
 
 // ---------- validation ----------
 const clip = (s, n) => String(s ?? "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, n);
-// Google My Maps embed only. Accepts the link or the whole <iframe> code.
+// Google My Maps embed only. Accepts the embed link, the viewer link or the whole <iframe> code.
 export const safeMap = (u) => {
   let v = String(u || "").trim();
   const m = v.match(/src=["']([^"']+)["']/i); if (m) v = m[1];
-  v = v.replace(/&amp;/g, "&");
+  v = v.replace(/&amp;/g, "&").replace("/maps/d/u/0/viewer?", "/maps/d/u/0/embed?").replace("/maps/d/viewer?", "/maps/d/embed?");
   return /^https:\/\/www\.google\.com\/maps\/d\/(u\/\d\/)?embed\?mid=[\w-]+(&[\w=%.-]*)*$/.test(v) ? v : "";
 };
+// One map per line: "Label | link" or just the link. Returns clean lines.
+export const safeMaps = (text) =>
+  String(text || "").split(/\n+|(?=<iframe)/i).map((line) => {
+    const [a, b] = line.includes("|") && !/^\s*</.test(line) ? line.split("|") : ["", line];
+    const url = safeMap(b);
+    return url ? (clip(a, 60) ? `${clip(a, 60)} | ${url}` : url) : "";
+  }).filter(Boolean).slice(0, 6).join("\n");
+export const mapList = (text) => String(text || "").split("\n").filter(Boolean).map((l) => {
+  const i = l.lastIndexOf(" | "); return i > -1 ? { label: l.slice(0, i), url: l.slice(i + 3) } : { label: "", url: l };
+});
 const isHex = (c) => /^#[0-9a-f]{6}$/i.test(String(c || ""));
 export const safeHttps = (u) => {
   const s = String(u || "").trim();
@@ -195,7 +205,7 @@ export function sanitizeSite(input, defaults) {
     aboutUrl: safeHttps(i.aboutUrl ?? d.aboutUrl),
     mapTitle: clip(i.mapTitle ?? d.mapTitle, 80),
     mapSub: clip(i.mapSub ?? d.mapSub, 160),
-    mapUrl: "mapUrl" in i ? safeMap(i.mapUrl) : d.mapUrl,
+    mapUrl: "mapUrl" in i ? safeMaps(i.mapUrl) : d.mapUrl,
     brokerage: clip(i.brokerage ?? d.brokerage, 120),
     license: clip(i.license ?? d.license, 60),
     colors: {
@@ -512,7 +522,7 @@ function renderAdmin(cfg) {
     <label for="aboutUrl">"More about me" link</label><input type="url" id="aboutUrl" data-f="aboutUrl" placeholder="https://">
     <label for="mapTitle">Map heading</label><input type="text" id="mapTitle" data-f="mapTitle" maxlength="80">
     <label for="mapSub">Map line under the heading</label><input type="text" id="mapSub" data-f="mapSub" maxlength="160">
-    <label for="mapUrl">Google map (paste the embed code or link from Google My Maps)</label><input type="text" id="mapUrl" data-f="mapUrl" placeholder="&lt;iframe src=&quot;https://www.google.com/maps/d/…&quot;">
+    <label for="mapUrl">Google maps, one per line (paste the embed code or link from Google My Maps; add a name first like: Parks | link)</label><textarea id="mapUrl" data-f="mapUrl" rows="3"></textarea>
     <div class="grid2">
       <div><label for="brokerage">Brokerage</label><input type="text" id="brokerage" data-f="brokerage" maxlength="120"></div>
       <div><label for="license">License #</label><input type="text" id="license" data-f="license" maxlength="60"></div>

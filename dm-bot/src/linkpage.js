@@ -2,7 +2,7 @@
 // registration handler (POST /lead) -> Follow Up Boss + email.
 // Content (photos, links, socials, colors, gallery) comes from the editable
 // site document (see site.js); guides + listings come from config / the sheet.
-import { defaultSite, SOCIALS, ICONS } from "./site.js";
+import { defaultSite, SOCIALS, ICONS, mapList } from "./site.js";
 
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -298,6 +298,8 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   .row-links { display:flex; gap:18px; margin-top:10px !important; }
   .mapbox { margin:18px 0 0; border:1px solid var(--line); border-radius:12px; overflow:hidden; background:var(--paper); }
   .mapbox iframe { width:100%; aspect-ratio:4/3; border:0; display:block; }
+  .mapbox figcaption { padding:12px 14px; font:600 1.05rem/1.3 var(--serif); color:var(--ink); }
+  .mapbox .maplink { display:block; text-align:center; padding:10px; margin:0; border-top:1px solid var(--line); }
   .maplink { display:inline-block; margin-top:12px; color:var(--ink); font-weight:600; font-size:.92rem; text-decoration:underline; text-underline-offset:3px; }
   .videos { margin-top:18px; display:grid; gap:16px; }
   .video { margin:0; background:var(--paper); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
@@ -423,8 +425,7 @@ export function renderLinkPage(cfg, listings, site = defaultSite(cfg)) {
   ${S.map && site.mapUrl ? `<section aria-labelledby="map">
     <h2 id="map">${esc(site.mapTitle || "Explore the Area")}</h2>
     ${site.mapSub ? `<p class="section-sub">${esc(site.mapSub)}</p>` : ""}
-    <figure class="mapbox"><iframe src="${esc(site.mapUrl)}" title="${esc(site.mapTitle || "Map")}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe></figure>
-    <p class="center"><a class="maplink" href="${esc(site.mapUrl.replace("/embed?", "/viewer?"))}" target="_blank" rel="noopener">Open the full map</a></p>
+    ${mapList(site.mapUrl).map((m) => `<figure class="mapbox">${m.label ? `<figcaption>${esc(m.label)}</figcaption>` : ""}<iframe src="${esc(m.url)}" title="${esc(m.label || site.mapTitle || "Map")}" loading="lazy"></iframe><a class="maplink" href="${esc(m.url.replace("/embed?", "/viewer?"))}" target="_blank" rel="noopener">Open the full map</a></figure>`).join("")}
   </section>` : ""}
 
   ${S.relocation ? pair(relGuides) : ""}
